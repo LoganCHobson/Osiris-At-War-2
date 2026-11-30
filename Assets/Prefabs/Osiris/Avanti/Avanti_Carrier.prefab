@@ -16205,7 +16205,7 @@ MonoBehaviour:
   cost: 300
   buildTime: 200
   combatPower: 190
-  populationCost: 4
+  populationCost: 5
   fleetRole: 2
 --- !u!114 &6141716384699244322
 MonoBehaviour:

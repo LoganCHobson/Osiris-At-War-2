@@ -217,7 +217,9 @@ public class DifficultySim : MonoBehaviour
                 }
 
                 report.AppendLine($"  {stronger,-8}({strongFaction?.name}, {(strongerAttacks ? "attacker" : "defender")}) vs {weaker,-8}({weakFaction?.name})  "
-                    + $"left {strongLeft:P0} vs {weakLeft:P0}  {Time.time - started:F0}s  terrain {terrainSeed}  winner={outcome}");
+                    + $"left {strongLeft:P0} vs {weakLeft:P0}  {Time.time - started:F0}s  terrain {terrainSeed}  winner={outcome}"
+                    + $"  cost {strongFleet.Sum(e => e.type != null ? e.type.cost : 0)} vs {weakFleet.Sum(e => e.type != null ? e.type.cost : 0)}"
+                    + $"  pop {strongFleet.Sum(e => e.type != null ? e.type.populationCost : 0)} vs {weakFleet.Sum(e => e.type != null ? e.type.populationCost : 0)}");
                 Debug.Log($"DIFFSIM {report.ToString().Split('\n')[^2]}");
             }
 
@@ -278,6 +280,8 @@ public class DifficultySim : MonoBehaviour
         probe = Argument("-probe", "");
         matchup = Argument("-matchup", "");
         ablate = Argument("-ablate", "");
+        equalPopulation = Argument("-fleetBy", "cost") == "pop";
+        FleetDoctrine.ParseTune(Argument("-tune", ""));
         string report = Argument("-simReport", "");
         if (!string.IsNullOrEmpty(report)) reportPath = report;
     }
@@ -350,7 +354,9 @@ public class DifficultySim : MonoBehaviour
 
     private List<ShipEntry> FleetFor(Faction faction)
     {
-        List<Ship> fleet = FarmBattles ? FleetBuilder.EqualCost(faction, battleBudget) : FleetBuilder.Standard(faction);
+        List<Ship> fleet = !FarmBattles ? FleetBuilder.Standard(faction)
+            : equalPopulation ? FleetBuilder.EqualPopulation(faction, GameManager.Instance.populationCap, faction != null && faction.CanBeGrandAdmiral ? FleetDoctrine.TuneAvantiPop : 1f)
+            : FleetBuilder.EqualCost(faction, battleBudget);
         return fleet.ConvertAll(ship => ShipEntry.New(ship, faction));
     }
 
@@ -368,6 +374,9 @@ public class DifficultySim : MonoBehaviour
         }
         return null;
     }
+
+    // -fleetBy pop (balance runs): both fleets fill the battle's population cap instead of spending one budget.
+    private bool equalPopulation;
 
     private int PopulationCap => FarmBattles && !campaignStyle ? 999 : GameManager.Instance.populationCap; // Equal cost, not equal population.
 

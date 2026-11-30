@@ -31,22 +31,53 @@ public static class FleetDoctrine
 
     // Avanti batteries fire a little slower than they used to, each shot hitting harder (TurretController.
     // ApplyBatteryCadence). Their guns are many but few bear at once, so per shot they hit hard.
-    public const float AvantiGuns = 1.8f;
+    //
+    // Balance (2026-11-30, Admiral vs Admiral): Avanti hulls x1.6 and guns x1.3 over the previous pass, Human
+    // gun range x1.3, and bigger Avanti ships take more of the population cap (capital 5, carrier 5, cruiser 3).
+    // Measured: equal cost ~52% Avanti, equal population (a capped battle) ~56% Avanti. Capital 4 gave 83%;
+    // destroyer 3 or corvette 2 instead gave 53% / 45%, so whole slots cannot hit anything in between.
+    // Stations and shipyards were not part of it and keep their values.
+    public const float AvantiGuns = 1.8f * 1.3f;
+    private const float AvantiStationGuns = 1.8f;
+    public const float HumanRange = 1.3f;
+
+    // Balance sweeps (development builds, -tune "avantiHp=1.2,avantiGuns=1.1,humanRange=1.2"): extra multipliers
+    // on top of the table, so many settings can be tried in parallel without a rebuild.
+    public static float TuneAvantiPop = 1f, TuneAvantiHealth = 1f, TuneAvantiGuns = 1f, TuneHumanRange = 1f, TuneAvantiRange = 1f;
+
+    public static void ParseTune(string tune)
+    {
+        if (string.IsNullOrEmpty(tune)) return;
+        foreach (string pair in tune.Split(','))
+        {
+            string[] kv = pair.Split('=');
+            if (kv.Length != 2 || !float.TryParse(kv[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v)) continue;
+            switch (kv[0].Trim())
+            {
+                case "avantiHp": TuneAvantiHealth = v; break;
+                case "avantiGuns": TuneAvantiGuns = v; break;
+                case "humanRange": TuneHumanRange = v; break;
+                case "avantiRange": TuneAvantiRange = v; break;
+                case "avantiPop": TuneAvantiPop = v; break;
+            }
+        }
+        Debug.Log($"DOCTRINE tune avantiHp={TuneAvantiHealth} avantiGuns={TuneAvantiGuns} humanRange={TuneHumanRange} avantiRange={TuneAvantiRange}");
+    }
 
     public static Entry For(bool avanti, ShipType type, bool shipyard)
     {
-        if (shipyard) return avanti ? new Entry(1.1f, 0.2f * AvantiGuns, 1f) : new Entry(1.05f, 0.3f, 1f);
+        if (shipyard) return avanti ? new Entry(1.1f, 0.2f * AvantiStationGuns, 1f) : new Entry(1.05f, 0.3f, 1f);
         if (avanti)
         {
             return type switch
             {
-                ShipType.Battleship => new Entry(3.1f, AvantiGuns, 1f),  // The pride of the navy.
-                ShipType.Cruiser => new Entry(2.2f, AvantiGuns, 1f),
-                ShipType.Destroyer => new Entry(2.3f, AvantiGuns, 1f),
-                ShipType.Corvette => new Entry(2.45f, AvantiGuns, 1f),
-                ShipType.Carrier => new Entry(2.4f, AvantiGuns, 1f),
-                ShipType.Station => new Entry(2.0f, AvantiGuns, 1f),
-                _ => new Entry(2.3f, AvantiGuns, 1f),
+                ShipType.Battleship => new Entry(3.1f * 1.6f, AvantiGuns, 1f),  // The pride of the navy.
+                ShipType.Cruiser => new Entry(2.2f * 1.6f, AvantiGuns, 1f),
+                ShipType.Destroyer => new Entry(2.3f * 1.6f, AvantiGuns, 1f),
+                ShipType.Corvette => new Entry(2.45f * 1.6f, AvantiGuns, 1f),
+                ShipType.Carrier => new Entry(2.4f * 1.6f, AvantiGuns, 1f),
+                ShipType.Station => new Entry(2.0f, AvantiStationGuns, 1f),
+                _ => new Entry(2.3f * 1.6f, AvantiGuns, 1f),
             };
         }
         return type switch
@@ -82,6 +113,8 @@ public static class FleetDoctrine
         SpaceUnit unit = spawned.GetComponent<SpaceUnit>();
         ShipType type = unit != null ? unit.shipType : ShipType.Station;
         Entry entry = For(avanti, type, shipyard);
+        if (avanti && !shipyard) { entry.health *= TuneAvantiHealth; entry.guns *= TuneAvantiGuns; }
+        float rangeScale = shipyard || type == ShipType.Station ? 1f : avanti ? TuneAvantiRange : HumanRange * TuneHumanRange;
 
         foreach (HardpointHealth hardpoint in spawned.GetComponentsInChildren<HardpointHealth>(true))
         {
@@ -92,6 +125,7 @@ public static class FleetDoctrine
         {
             bool pd = turret.targetFilter == TurretController.TargetFilter.FightersOnly;
             turret.damage *= pd ? entry.pointDefence : entry.guns;
+            if (!pd) turret.range *= rangeScale;
             // Avanti escorts hold the line: their batteries fire at ships and leave strike craft to the beams.
             // (Human escort guns stay flexible and will engage craft.)
             if (avanti && !pd && (type == ShipType.Corvette || type == ShipType.Destroyer)) turret.shipsOnly = true;

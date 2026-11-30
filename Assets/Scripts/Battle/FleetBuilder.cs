@@ -8,7 +8,12 @@ using UnityEngine;
 // (Scripts/Dev/DifficultySim.cs), so a skirmish fleet looks like the fleets the Grand Admiral trains on.
 public static class FleetBuilder
 {
-    public static List<Ship> EqualCost(Faction faction, int budget)
+    public static List<Ship> EqualCost(Faction faction, int budget) => Buy(faction, budget, ship => ship.cost);
+
+    // The same, for a population budget: fleets that fill the same number of slots (as battles are capped).
+    public static List<Ship> EqualPopulation(Faction faction, int population, float scale = 1f) => Buy(faction, population, ship => Mathf.Max(1, Mathf.RoundToInt(ship.populationCost * scale)));
+
+    private static List<Ship> Buy(Faction faction, int budget, System.Func<Ship, int> price)
     {
         List<Ship> fleet = new List<Ship>();
         if (faction == null) return fleet;
@@ -19,17 +24,17 @@ public static class FleetBuilder
             options.Add((ship, Weight(ship)));
         }
         if (options.Count == 0) return Standard(faction);
-        int spent = 0, cheapest = options.Min(o => o.ship.cost);
+        int spent = 0, cheapest = options.Min(o => price(o.ship));
         while (budget - spent >= cheapest)
         {
-            List<(Ship ship, float weight)> affordable = options.FindAll(o => o.ship.cost <= budget - spent);
+            List<(Ship ship, float weight)> affordable = options.FindAll(o => price(o.ship) <= budget - spent);
             float roll = Random.value * affordable.Sum(o => o.weight);
             foreach ((Ship ship, float weight) in affordable)
             {
                 roll -= weight;
                 if (roll > 0f) continue;
                 fleet.Add(ship);
-                spent += ship.cost;
+                spent += price(ship);
                 break;
             }
         }
