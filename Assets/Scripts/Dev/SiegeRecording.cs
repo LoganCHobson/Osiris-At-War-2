@@ -86,6 +86,7 @@ public class SiegeRecording : MonoBehaviour
     private void Awake()
     {
         preview = HasFlag("-nebulaPreview");
+        if (HasFlag("-oldDents")) { HullDeformation.DentDepth = 1f; HullDeformation.ProtectMounts = false; }
         balance = Argument("-balance", "");
         if (balance != "") populationCap = balance == "siege" ? populationCap : 999;
         AIBattleCommander.ProbeEnabled = true; // This recording's Avanti send a probe out to meet the attack.
@@ -1379,6 +1380,7 @@ public class SiegeRecording : MonoBehaviour
         Transform hitRoot = null;
         // Live stills of lit shields, from a camera put right on them (the replay is shown the same moments).
         List<(float t, Vector3 pos, Quaternion rot)> shieldShots = new List<(float, Vector3, Quaternion)>();
+        Dictionary<UnitHealthManager, int> avantiBands = new Dictionary<UnitHealthManager, int>(), avantiIds = new Dictionary<UnitHealthManager, int>();
         float nextShieldShot = 0f;
         foreach (RTSCameraController c in FindObjectsByType<RTSCameraController>(FindObjectsSortMode.None)) c.enabled = false;
         while (!GameManager.CombatOver && Time.time - startedAt < 300f)
@@ -1400,6 +1402,49 @@ public class SiegeRecording : MonoBehaviour
                     report.AppendLine($"mock: shield still {shieldShots.Count - 1} t={Time.time - startedAt:F2}s on {g.name}, bubble scale {bubble.transform.lossyScale} rot {bubble.transform.rotation.eulerAngles}");
                     nextShieldShot = Time.time + 6f;
                     break;
+                }
+            }
+            // -avantiStills: close-ups of each Avanti warship as its hull drops past 75%, 50% and 25%.
+            if (HasFlag("-avantiStills"))
+            {
+                UnitHealthManager pick = null; int band = 0;
+                foreach (UnitHealthManager u in UnitHealthManager.Active)
+                {
+                    if (u == null || u.IsDead || !u.name.StartsWith("Avanti") || u.GetComponent<Squadron>() != null) continue;
+                    float f = u.currentHealth / Mathf.Max(1f, u.maxHealth);
+                    int b = f < 0.25f ? 3 : f < 0.5f ? 2 : f < 0.75f ? 1 : 0;
+                    avantiBands.TryGetValue(u, out int seen);
+                    if (b > seen) { pick = u; band = b; break; }
+                }
+                if (pick != null)
+                {
+                    avantiBands[pick] = band;
+                    Renderer body = null;
+                    foreach (MeshRenderer r in pick.GetComponentsInChildren<MeshRenderer>())
+                        if (r.enabled && (body == null || r.bounds.size.sqrMagnitude > body.bounds.size.sqrMagnitude)) body = r;
+                    if (body != null)
+                    {
+                        int id = avantiIds.TryGetValue(pick, out int known) ? known : (avantiIds[pick] = avantiIds.Count);
+                        Transform eye = Camera.main.transform;
+                        Camera.main.fieldOfView = 50f;
+                        Vector3[] views = { pick.transform.right + Vector3.up * 0.6f, -pick.transform.right + Vector3.up * 0.6f };
+                        for (int v = 0; v < views.Length; v++)
+                        {
+                            eye.position = body.bounds.center + views[v].normalized * body.bounds.extents.magnitude * 1.3f;
+                            eye.LookAt(body.bounds.center);
+                            yield return new WaitForEndOfFrame();
+                            ScreenCapture.CaptureScreenshot(Path.Combine(outputDir, $"avanti{id}_{pick.name.Replace("(Clone)", "")}_{100 - band * 25}pct_{(v == 0 ? "right" : "left")}.png"));
+                            yield return null;
+                        }
+                        int dents = 0;
+                        MeshFilter mf = body.GetComponent<MeshFilter>();
+                        if (mf != null && ReplayRecorder.Instance != null && ReplayRecorder.Instance.meshes.TryGetValue(mf.sharedMesh, out var hist) && hist.Source != null)
+                        {
+                            Vector3[] now = mf.sharedMesh.vertices, was = hist.Source.vertices;
+                            for (int i = 0; i < Mathf.Min(now.Length, was.Length); i++) if ((now[i] - was[i]).sqrMagnitude > 1e-6f) dents++;
+                        }
+                        report.AppendLine($"mock: avanti still {id} {pick.name} hull {pick.currentHealth / pick.maxHealth:P0}, body {body.name} mesh {(mf != null && mf.sharedMesh != null ? mf.sharedMesh.name + "/" + mf.sharedMesh.vertexCount : "-")}, verts moved {dents}, hardpoints lost {System.Array.FindAll(pick.GetComponentsInChildren<HardpointHealth>(), h => h.Destroyed).Length}/{pick.GetComponentsInChildren<HardpointHealth>().Length}");
+                    }
                 }
             }
             if (firstHit < 0f)
@@ -1431,6 +1476,49 @@ public class SiegeRecording : MonoBehaviour
             yield return null;
         }
         report.AppendLine($"mock: battle over={GameManager.CombatOver} at t={Time.time - startedAt:F0}s");
+
+        // Turrets left floating: for each intact hardpoint on a dented hull, how much further the hull surface under
+        // it now is than on the undamaged model.
+        {
+            int checkedMounts = 0, floating = 0;
+            float worst = 0f;
+            string worstName = "";
+            ReplayRecorder rec = ReplayRecorder.Instance;
+            MeshFilter[] filters = FindObjectsByType<MeshFilter>(FindObjectsSortMode.None);
+            int still = 0;
+            foreach (var pair in rec.meshes)
+            {
+                Mesh copy = pair.Key, source = pair.Value.Source;
+                if (copy == null || source == null) continue;
+                MeshFilter filter = System.Array.Find(filters, f => f != null && f.sharedMesh == copy);
+                if (filter == null) continue;
+                Vector3[] now = copy.vertices, before = source.vertices;
+                foreach (HardpointHealth h in filter.transform.root.GetComponentsInChildren<HardpointHealth>())
+                {
+                    if (h.Destroyed) continue;
+                    Vector3 local = filter.transform.InverseTransformPoint(h.transform.position);
+                    float dNow = float.MaxValue, dBefore = float.MaxValue;
+                    foreach (Vector3 v in now) dNow = Mathf.Min(dNow, (v - local).sqrMagnitude);
+                    foreach (Vector3 v in before) dBefore = Mathf.Min(dBefore, (v - local).sqrMagnitude);
+                    float gap = (Mathf.Sqrt(dNow) - Mathf.Sqrt(dBefore)) * filter.transform.lossyScale.x;
+                    checkedMounts++;
+                    if (gap > 0.05f) floating++;
+                    if (gap > worst) { worst = gap; worstName = filter.transform.root.name + "/" + h.name; }
+                }
+                if (still < 3)
+                {
+                    Renderer body = filter.GetComponent<Renderer>();
+                    Transform eye = Camera.main.transform;
+                    eye.position = body.bounds.center + (filter.transform.root.right + Vector3.up * 0.7f).normalized * body.bounds.extents.magnitude * 1.4f;
+                    eye.LookAt(body.bounds.center);
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(Path.Combine(outputDir, $"dented{still}.png"));
+                    still++;
+                    yield return null;
+                }
+            }
+            report.AppendLine($"mock: dented hulls {rec.meshes.Count}, intact mounts checked {checkedMounts}, floating (gap > 0.05) {floating}, worst {worst:F3} on {worstName}");
+        }
         yield return new WaitForSecondsRealtime(3f);
 
         StartCoroutine(ReplayPlayer.Run());

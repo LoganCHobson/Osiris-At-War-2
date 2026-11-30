@@ -277,11 +277,16 @@ public class HullDeformation : MonoBehaviour
 
     // ---------------- Damage ----------------
 
+    // How hard dents dish in and hole edges bend (1 = as first tuned, which read as a little extreme).
+    public static float DentDepth = 0.6f;
+    // Hardpoints still standing keep the plating under them (off only to compare against the old behaviour).
+    public static bool ProtectMounts = true;
+
     // Plating dished in around a hit and buckled in ripples round it. `radius` and `depth` in world units.
     public void Dent(MeshFilter filter, Vector3 point, Vector3 normal, float radius, float depth, Transform marks)
     {
         if (!Local(filter, point, normal, radius, out Vector3 c, out Vector3 n, out float r, out float scale)) return;
-        float d = depth / scale;
+        float d = depth * DentDepth / scale;
         float seed = Random.value * 100f;
         DeferredWork.Enqueue(this, () => Displace(filter, marks, c, r * 1.05f, r / 7f, p =>
         {
@@ -306,6 +311,7 @@ public class HullDeformation : MonoBehaviour
         int maxHoles = hullDamage != null ? Mathf.RoundToInt(MaxHoles * Mathf.Clamp(hullDamage.Size / 27f, 1f, 2f)) : MaxHoles;
         if (holes >= maxHoles) return;
         if (!Local(filter, point, normal, radius, out Vector3 c, out Vector3 n, out float r, out float scale)) return;
+        if (ProtectMounts && Clearance(Footprints(filter.transform, c, r), c) < 0.5f) return; // Not under a mount still standing.
         holes++;
         HoleSpots.Add((transform.InverseTransformPoint(point), transform.InverseTransformDirection(normal)));
         Vector3 u = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
@@ -335,7 +341,7 @@ public class HullDeformation : MonoBehaviour
                 float t = Mathf.Clamp01((edge * 1.9f - across) / (edge * 0.9f)); // 1 at the hole's edge, 0 out at the rim
                 float angle = Mathf.Atan2(Vector3.Dot(o, v), Vector3.Dot(o, u));
                 float tongue = 0.55f + 0.45f * Mathf.Cos(angle * petals + twist);
-                float bend = t * t * tongue * r * 0.55f;
+                float bend = t * t * tongue * r * 0.55f * DentDepth;
                 Vector3 radial = across > 1e-5f ? flat / across : Vector3.zero;
                 return (blownOut ? n : -n) * bend + radial * bend * (blownOut ? 0.25f : -0.15f);
             }, (a, b, cc) =>
@@ -423,9 +429,71 @@ public class HullDeformation : MonoBehaviour
         Surface surface = Get(filter);
         GetMarker.End();
         if (surface == null) return;
+
+        // Plating under a turret (or any hardpoint) still standing stays where it is - dished in or cut away under it,
+        // the mount was left floating. The damage fades out towards the mount and stops short of its footprint.
+        List<(Vector3 centre, float radius)> keep = ProtectMounts ? Footprints(filter.transform, c, reach) : new List<(Vector3, float)>();
+        if (keep.Count > 0)
+        {
+            System.Func<Vector3, Vector3> bend = offset;
+            offset = p => bend(p) * Clearance(keep, p);
+            if (remove != null)
+            {
+                System.Func<Vector3, Vector3, Vector3, bool> cut = remove;
+                remove = (a, b, cc) => cut(a, b, cc) && Clearance(keep, (a + b + cc) / 3f) >= 1f;
+            }
+        }
+
         Pending edit = new Pending { marks = marks, c = c, reach = reach, target = target, offset = offset, remove = remove };
         if (surface.running == null) StartEdit(surface, edit);
         else surface.waiting.Enqueue(edit);
+    }
+
+    // Each intact hardpoint near the edit, as a centre and radius in the surface's own space (where the edit works).
+    private readonly Dictionary<HardpointHealth, float> footprintSizes = new Dictionary<HardpointHealth, float>();
+    private HardpointHealth[] hardpoints;
+
+    private List<(Vector3 centre, float radius)> Footprints(Transform surface, Vector3 c, float reach)
+    {
+        List<(Vector3, float)> found = new List<(Vector3, float)>();
+        hardpoints ??= GetComponentsInChildren<HardpointHealth>(true);
+        float scale = Mathf.Max(1e-5f, surface.lossyScale.x);
+        foreach (HardpointHealth hardpoint in hardpoints)
+        {
+            if (hardpoint == null || hardpoint.Destroyed || !hardpoint.gameObject.activeInHierarchy) continue;
+            if (!footprintSizes.TryGetValue(hardpoint, out float size))
+            {
+                // How far the mount spreads over the hull: its models' extent across.
+                Bounds bounds = default;
+                bool any = false;
+                foreach (Renderer r in hardpoint.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!(r is MeshRenderer) || !r.enabled) continue;
+                    if (!any) { bounds = r.bounds; any = true; } else bounds.Encapsulate(r.bounds);
+                }
+                size = any ? Mathf.Max(bounds.extents.x, bounds.extents.z, bounds.extents.y * 0.5f) : 0f;
+                footprintSizes[hardpoint] = size;
+            }
+            if (size <= 0f) continue;
+            Vector3 local = surface.InverseTransformPoint(hardpoint.transform.position);
+            float radius = size / scale;
+            if ((local - c).magnitude > reach + radius * 2f) continue;
+            found.Add((local, radius));
+        }
+        return found;
+    }
+
+    // 0 under a mount, rising to 1 a little beyond its edge.
+    private static float Clearance(List<(Vector3 centre, float radius)> keep, Vector3 p)
+    {
+        float clear = 1f;
+        foreach ((Vector3 centre, float radius) in keep)
+        {
+            float d = (p - centre).magnitude;
+            float t = Mathf.Clamp01((d - radius * 1.15f) / (radius * 0.85f));
+            clear = Mathf.Min(clear, t * t * (3f - 2f * t));
+        }
+        return clear;
     }
 
     private void StartEdit(Surface surface, Pending edit)
