@@ -38,6 +38,10 @@ public class DifficultyProfile
     public bool shieldGeneratorFirst = true;
     [Tooltip("Takes station on the side of a target with fewer guns (above or below).")]
     public bool blindSide = true;
+    [Tooltip("Fights with its armour: pulls badly damaged ships behind the line, and climbs or dives to hit an enemy's thinner deck or keel.")]
+    public bool armourTactics = true;
+    [Tooltip("Fights with the ground: positions the line where asteroid fields screen enemies it can't hit back and nebulae hide it, and sends badly damaged ships into cover.")]
+    public bool terrainTactics = true;
     [Tooltip("Chance per battle of hiding corvettes and craft in an asteroid field for an ambush.")]
     [Range(0f, 1f)] public float ambushChance = 0.45f;
     [Tooltip("Chance it remembers to fire a ship ability when one would help.")]
@@ -75,6 +79,8 @@ public class DifficultyProfile
                     retreatJudgement = 0.5f,
                     shieldGeneratorFirst = false,
                     blindSide = false,
+                    armourTactics = false,
+                    terrainTactics = false,
                     ambushChance = 0f,
                     abilityReliability = 0.15f,
                     thinkIntervalScale = 2.5f,

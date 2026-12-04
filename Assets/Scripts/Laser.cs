@@ -331,6 +331,7 @@ public class Laser : MonoBehaviour
         else if (ownHardpoint) { StatHardpoint++; Tally(0); }
         else if (belowHardpoint) { StatHullFoundHardpointBelow++; Tally(1); }
         else { StatHull++; Tally(1); }
+        if (craft == null) HullArmor.Incoming(velocity);
         if (ownHardpoint || belowHardpoint)
         {
             if (craft != null && fromWarship) Fighter.TakeShipHit(hp);
@@ -342,6 +343,7 @@ public class Laser : MonoBehaviour
             UnitHealthManager healthManager = hitCollider.GetComponentInParent<UnitHealthManager>();
             healthManager?.DealRandomDamage(damage * hullDamageMultiplier);
         }
+        HullArmor.Clear();
 
         Recycle();
         return true;

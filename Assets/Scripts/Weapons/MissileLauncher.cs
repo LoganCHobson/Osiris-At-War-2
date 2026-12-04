@@ -141,7 +141,7 @@ public class MissileLauncher : MonoBehaviour
     private void Update()
     {
         if (firing || warhead == null || tubesLost || Time.time < nextSalvoAt || Time.time < nextSearchAt) return;
-        if (GameManager.CombatOver || health == null || health.IsDead) return;
+        if (GameManager.CombatOver || health == null || health.IsDead || health.HoldFire) return; // Holding fire: ambushers stay hidden.
 
         nextSearchAt = Time.time + SearchInterval * Random.Range(0.8f, 1.2f);
         UnitHealthManager target = PickTarget();
@@ -177,6 +177,7 @@ public class MissileLauncher : MonoBehaviour
     {
         if (ship == null || ship.IsDead || ((1 << ship.gameObject.layer) & hostileMask) == 0) return false;
         if (ship.TryGetComponent(out Squadron _)) return false;
+        if (health != null && !BattleSensors.CanSee(health.isAttackerSide, ship)) return false; // Hidden (BattleSensors).
         return (ship.transform.position - transform.position).sqrMagnitude <= range * range;
     }
 
@@ -191,7 +192,7 @@ public class MissileLauncher : MonoBehaviour
 
             side = -side;
             Missile fired = Missile.Fire(warhead, LaunchPoint(side), LaunchDirection(side, target.transform.position), target, gameObject.layer, hostileMask, lifetime);
-            if (fired != null) { fired.source = health; DamageLedger.Fired(health, fired.LedgerWeapon); }
+            if (fired != null) { fired.source = health; health.LastFiredAt = Time.time; DamageLedger.Fired(health, fired.LedgerWeapon); }
             if (i < salvo - 1) yield return new WaitForSeconds(warhead.salvoSpacing);
         }
 

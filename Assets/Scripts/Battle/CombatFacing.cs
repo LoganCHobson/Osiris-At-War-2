@@ -54,7 +54,21 @@ public class CombatFacing : MonoBehaviour
         Vector3 side = Vector3.Cross(Vector3.up, toEnemy);
         travel.y = 0f;
         Vector3 reference = travel.sqrMagnitude > 1f ? travel : ship.transform.forward;
-        return Vector3.Dot(reference, side) >= 0f ? side : -side;
+        return FreshBroadside(ship, Vector3.Dot(reference, side) >= 0f ? side : -side, side);
+    }
+
+    // Heading `side` (= up x toward-the-enemy) turns the port flank to the enemy, -side the starboard. Keep the
+    // nearer broadside unless its armour is clearly more worn than the other one's (HullArmor): then turn the
+    // fresh flank in.
+    private const float WornFlankMargin = 0.15f;
+
+    private static Vector3 FreshBroadside(GameObject ship, Vector3 nearer, Vector3 side)
+    {
+        if (!ship.TryGetComponent(out HullArmor armor)) return nearer;
+        bool nearerIsPort = Vector3.Dot(nearer, side) > 0f;
+        float near = armor.Multiplier(nearerIsPort ? HullArmor.Face.Port : HullArmor.Face.Starboard);
+        float far = armor.Multiplier(nearerIsPort ? HullArmor.Face.Starboard : HullArmor.Face.Port);
+        return far < near - WornFlankMargin ? -nearer : nearer;
     }
 
     private void Awake()
@@ -90,7 +104,7 @@ public class CombatFacing : MonoBehaviour
         if (style == Style.Broadside)
         {
             Vector3 side = Vector3.Cross(Vector3.up, wanted);
-            wanted = Vector3.Dot(forward, side) >= 0f ? side : -side; // Whichever broadside is nearer.
+            wanted = FreshBroadside(gameObject, Vector3.Dot(forward, side) >= 0f ? side : -side, side); // Nearer broadside, unless it's worn.
         }
 
         float angle = Vector3.SignedAngle(forward, wanted, Vector3.up);

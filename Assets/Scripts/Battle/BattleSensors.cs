@@ -9,11 +9,14 @@ using UnityEngine.SceneManagement;
 //     cover the whole battlefield.
 //   - Concealment: corvettes and strike craft inside an asteroid field are hidden until an enemy ship comes
 //     within RevealDistance - sensors or not. Ambushes are built on this (the AI uses it too).
+//   - Nebulae hide any ship, capital ships included, until an enemy comes within NebulaRevealDistance. The gas
+//     drains shields, so it's cover a shieldless Human fleet can sit in and a shielded Avanti one pays for.
 // Both sides play by the same rules: a hidden ship can't be targeted. Ships hidden from the player
 // disappear from view (models, icons, health bars, height markers) until spotted.
 public class BattleSensors : MonoBehaviour
 {
     public const float RevealDistance = 110f;
+    public const float NebulaRevealDistance = 130f;
     public const float FireRevealTime = 3f; // Opening fire gives a concealed ship away for this long.
     public const float CorvetteSensorRange = 260f;
     public const float CraftSensorRange = 220f;
@@ -129,7 +132,8 @@ public class BattleSensors : MonoBehaviour
             float nearest = NearestViewer(viewers, position, out float margin);
 
             bool firedRecently = Time.time - target.LastFiredAt < FireRevealTime;
-            bool concealed = Concealable(target) && !firedRecently && BattleTerrain.Instance != null && BattleTerrain.Instance.InAsteroids(position) && nearest > RevealDistance;
+            bool concealed = !firedRecently && (Concealable(target) && BattleTerrain.Instance != null && BattleTerrain.Instance.InAsteroids(position) && nearest > RevealDistance
+                || nearest > NebulaRevealDistance && BattleHazards.InNebula(position));
             bool outOfSensors = !fullSight && margin > 0f;
             if (concealed || outOfSensors) hidden.Add(target);
         }

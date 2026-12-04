@@ -102,6 +102,7 @@ public class DifficultySim : MonoBehaviour
                 Heartbeat = wallStarted;
 
                 Clear();
+                if (DamageLedger.Enabled) DamageLedger.NewBattle();
                 // Free the last battle's leftovers: without this a run grew past its 2Gi pod limit by
                 // battle 20 and was killed before it could report anything.
                 yield return Resources.UnloadUnusedAssets();
@@ -239,6 +240,8 @@ public class DifficultySim : MonoBehaviour
             report.AppendLine($"GRAND ADMIRAL v{GrandAdmiral.Model.Version} vs Admiral: {gaWins} wins, {gaDraws} draws, {gaGames} games");
         }
         if (selfPlay) yield return GrandAdmiralService.WaitForUploads();
+        report.AppendLine($"cover taken (line moved to cover): {AIBattleCommander.CoverStats}");
+        if (DamageLedger.Enabled) report.AppendLine(DamageLedger.Report());
         string text = report.ToString();
         Debug.Log("DIFFSIM REPORT\n" + text);
         if (!string.IsNullOrEmpty(reportPath)) File.WriteAllText(reportPath, text);
@@ -282,6 +285,17 @@ public class DifficultySim : MonoBehaviour
         ablate = Argument("-ablate", "");
         equalPopulation = Argument("-fleetBy", "cost") == "pop";
         FleetDoctrine.ParseTune(Argument("-tune", ""));
+        // -terrain clear|rocks|nebula|ion|all: fix what every battle map gets (default: rolled as usual).
+        string terrain = Argument("-terrain", "");
+        if (terrain.Length > 0)
+        {
+            BattleTerrain.SimAsteroids = terrain == "rocks" || terrain == "all" ? 2 : 0;
+            BattleHazards.SimNebulae = terrain == "nebula" || terrain == "all" ? 2 : 0;
+            BattleHazards.SimIonStorm = terrain == "ion" || terrain == "all" ? 1 : 0;
+            Debug.Log($"DIFFSIM terrain {terrain}");
+        }
+        // -ledger: count what every anti-ship gun spends its time doing (DamageLedger), added to the report.
+        if (HasFlag("-ledger")) { DamageLedger.Enabled = true; DamageLedger.StartedAt = Time.time; }
         string report = Argument("-simReport", "");
         if (!string.IsNullOrEmpty(report)) reportPath = report;
     }

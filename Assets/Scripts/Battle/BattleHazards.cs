@@ -23,6 +23,8 @@ public class BattleHazards : MonoBehaviour
     public static BattleHazards Instance { get; private set; }
     // Dev recordings: at least this many nebulae on the next battle map (one-shot).
     public static int ForceNebulae;
+    // Dev sims (-terrain): fixed hazards on every map (-1 = rolled as usual).
+    public static int SimNebulae = -1, SimIonStorm = -1;
     public readonly List<Zone> zones = new List<Zone>();
 
     private float nextIonTickAt;
@@ -98,6 +100,7 @@ public class BattleHazards : MonoBehaviour
         BattleContext context = BattleContext.Instance;
         bool skirmish = context != null && context.isSkirmish;
         if (skirmish && context.skirmishNebulae >= 0) nebulae = context.skirmishNebulae;
+        if (SimNebulae >= 0) nebulae = SimNebulae;
         for (int i = 0; i < nebulae; i++)
         {
             float radius = Mathf.Lerp(110f, 170f, Next());
@@ -106,6 +109,7 @@ public class BattleHazards : MonoBehaviour
 
         bool storm = Next() < 0.35f;
         if (skirmish && context.skirmishIonStorm >= 0) storm = context.skirmishIonStorm > 0;
+        if (SimIonStorm >= 0) storm = SimIonStorm > 0;
         if (storm)
         {
             float radius = Mathf.Lerp(90f, 140f, Next());

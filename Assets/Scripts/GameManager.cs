@@ -498,6 +498,7 @@ public class GameManager : MonoBehaviour
                 turret.ApplyBatteryCadence(avantiTech); // Heavy guns fire slowly (same damage per second).
         }
         if (warship) { using var _m = Fit_CombatFacing_Fit.Auto(); CombatFacing.Fit(spawned, avantiTech, 1 << hostileLayer); }
+        if (warship) HullArmor.Fit(spawned, avantiTech); // Directional armour that wears under sustained fire.
         { using var _m = Fit_ShipAltitude_Fit.Auto(); ShipAltitude.Fit(spawned, playerSide); } // Height, pitch/roll and 3D spacing (warships and squadrons).
         if (warship) { using var _m = Fit_ShipAbility_Fit.Auto(); ShipAbility.Fit(spawned); }  // One active ability per class.
         if (warship && playerSide) { using var _m = Fit_HardpointApproach_Fit.Auto(); HardpointApproach.Fit(spawned); } // Repositions to expose a targeted hidden hardpoint.

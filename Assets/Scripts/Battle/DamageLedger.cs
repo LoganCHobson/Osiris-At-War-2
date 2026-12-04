@@ -38,9 +38,19 @@ public static class DamageLedger
         missilesDown[key] = (missilesDown.TryGetValue(key, out int n) ? n : 0) + 1;
     }
 
-    public static void GunSample(UnitHealthManager unit, GunState state, float nearestRatio)
+    // Dev sims: battles start with the fleets apart, and every gun is out of range on the way in. Samples only
+    // count once the battle's first damage lands (NewBattle resets it), so the table shows the fight itself.
+    public static bool ContactMade = true;
+    public static void NewBattle() => ContactMade = false;
+    private static readonly Dictionary<string, int> shipOutRanged = new Dictionary<string, int>();
+
+    // shipOutOfReach: the nearest enemy is beyond even this ship's longest gun - the ship itself is out of the fight,
+    // not just this (shorter) battery.
+    public static void GunSample(UnitHealthManager unit, GunState state, float nearestRatio, bool shipOutOfReach = false)
     {
+        if (!ContactMade) return;
         string name = Name(unit);
+        if (state == GunState.OutRanged && shipOutOfReach) shipOutRanged[name] = (shipOutRanged.TryGetValue(name, out int so) ? so : 0) + 1;
         if (!gunStates.TryGetValue(name, out int[] counts)) gunStates[name] = counts = new int[7];
         counts[(int)state]++;
         if (state == GunState.OutRanged)
@@ -66,7 +76,7 @@ public static class DamageLedger
     private static void Reset()
     {
         Enabled = false;
-        lines.Clear(); timeline.Clear(); fired.Clear(); lastHit.Clear(); kills.Clear(); gunStates.Clear(); outRangedBy.Clear(); blockers.Clear(); missilesDown.Clear();
+        lines.Clear(); timeline.Clear(); fired.Clear(); lastHit.Clear(); kills.Clear(); gunStates.Clear(); outRangedBy.Clear(); shipOutRanged.Clear(); blockers.Clear(); missilesDown.Clear();
         sourceSet = false;
     }
 
@@ -123,6 +133,7 @@ public static class DamageLedger
     public static void Hull(UnitHealthManager target, float amount, bool destroyedHardpoint)
     {
         if (!Enabled || amount <= 0f || (sourceSet && weapon == Weapon.Breakup)) return;
+        if (!(sourceSet && (weapon == Weapon.Asteroids || weapon == Weapon.IonStorm))) ContactMade = true;
         Line line = LineFor(target);
         line.hull += amount; line.hits++;
         if (destroyedHardpoint && target != null && target.GetComponent<Squadron>() != null) line.craftKills++;
@@ -132,6 +143,7 @@ public static class DamageLedger
     public static void Shield(UnitHealthManager target, float amount)
     {
         if (!Enabled || amount <= 0f) return;
+        ContactMade = true;
         Line line = LineFor(target);
         line.shield += amount; line.hits++;
         Timeline(amount);
@@ -167,14 +179,14 @@ public static class DamageLedger
             }
         }
         sb.AppendLine("--- ANTI-SHIP GUN STATES (share of samples while enemy warships were on the field)");
-        sb.AppendLine("   class                              out-ranged  idle-in-range  out-of-arc  blocked  swinging  firing   | out-ranged: nearest enemy at x range (median)");
+        sb.AppendLine("   class                              out-ranged  idle-in-range  out-of-arc  blocked  swinging  firing   | ship-out | out-ranged: nearest enemy at x range (median)");
         foreach (var p in gunStates.OrderBy(p => p.Key))
         {
             int[] c = p.Value;
             float total = Mathf.Max(1, c.Sum() - c[0]);
             string Pct(GunState s) => $"{100f * c[(int)s] / total,6:F0}%";
             string median = outRangedBy.TryGetValue(p.Key, out List<float> l) && l.Count > 0 ? $"{l.OrderBy(x => x).ElementAt(l.Count / 2):F2}x" : "-";
-            sb.AppendLine($"   {p.Key,-34} {Pct(GunState.OutRanged),10} {Pct(GunState.IdleEnemyInRange),13} {Pct(GunState.OutOfArc),11} {Pct(GunState.Blocked),8} {Pct(GunState.Swinging),9} {Pct(GunState.Firing),7}   | {median}");
+            sb.AppendLine($"   {p.Key,-34} {Pct(GunState.OutRanged),10} {Pct(GunState.IdleEnemyInRange),13} {Pct(GunState.OutOfArc),11} {Pct(GunState.Blocked),8} {Pct(GunState.Swinging),9} {Pct(GunState.Firing),7}   | {(shipOutRanged.TryGetValue(p.Key, out int so) ? 100f * so / total : 0f),6:F0}%  | {median}");
         }
         sb.AppendLine("--- MISSILES SHOT DOWN");
         foreach (var p in missilesDown.OrderByDescending(p => p.Value)) sb.AppendLine($"   {p.Value,5}  {p.Key}");

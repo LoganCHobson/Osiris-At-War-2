@@ -937,7 +937,13 @@ public partial class AIBattleCommander : MonoBehaviour
         float spacing = FieldSpacing();
         front = GrandAdmiralFront(front);                  // Grand Admiral's tempo order: pulse back.
         line = GrandAdmiralDetach(line, front, spacing);   // ...and its rotate, escort and manoeuvre orders.
+        // Open battles: the line takes whatever cover the rocks and nebulae offer (sieges are fought at the objective).
+        bool siege = hasDefenses || IsAttackerSide && EnemyDefenseCentre(out _);
+        if (!siege) front = TerrainFront(front, line, spacing);
+        else coverHeld = false;
+        List<Unit> sheltered = ShelterDamaged(line, front, spacing);
         PlaceRow(line, front, spacing, closing);
+        if (sheltered.Count > 0) PlaceRow(sheltered, front - toEnemy * spacing * ShelterDepth, spacing, false, false);
         ChooseAltitudes();
 
         if (carriers.Count > 0)
@@ -947,6 +953,38 @@ public partial class AIBattleCommander : MonoBehaviour
             if (CurrentStance == Stance.FallBack) rear = anchor - toEnemy * spacing;
             PlaceRow(carriers, rear, spacing * 1.5f, false, false);
         }
+    }
+
+    // Badly damaged warships drop into a second row behind healthy ones, out of the enemy's first line of
+    // fire, still shooting over the line where they can. Only while there are healthy ships to hide behind.
+    private const float ShelterBelow = 0.4f;
+    private const float ShelterDepth = 1.6f;
+
+    private List<Unit> ShelterDamaged(List<Unit> line, Vector3 front, float spacing)
+    {
+        List<Unit> sheltered = new List<Unit>();
+        if (CurrentStance == Stance.FallBack || Retreating) return sheltered;
+        int healthy = 0;
+        Vector3 rear = front - toEnemy * spacing * ShelterDepth;
+        foreach (Unit unit in line.ToArray())
+        {
+            if (unit.health == null || unit.squadron != null || IsCarrier(unit)) continue;
+            if (HealthFraction(unit.health) < ShelterBelow)
+            {
+                // Rocks or gas nearby that hide it better than the second row would: it goes there on its own.
+                if (CachedShelter(unit, rear, spacing, out Vector3 cover))
+                {
+                    line.Remove(unit);
+                    MoveTo(unit, SnapToNavMesh(cover));
+                    continue;
+                }
+                if (Difficulty.armourTactics) sheltered.Add(unit);
+            }
+            else if (unit.ship != null && unit.ship.CanLead) healthy++;
+        }
+        if (healthy < 2 || healthy < sheltered.Count) { sheltered.Clear(); return sheltered; }
+        foreach (Unit unit in sheltered) line.Remove(unit);
+        return sheltered;
     }
 
     // The AI fights in 3D too: each ship flies at the height of whatever it's shooting at, staggered a
@@ -981,7 +1019,9 @@ public partial class AIBattleCommander : MonoBehaviour
             {
                 float baseHeight = unit.target != null ? ShipAltitude.AltitudeOf(unit.target.transform) : enemyHeight;
                 float stagger = (i % 3 - 1) * AltitudeStagger; // -1, 0, +1 steps.
-                wanted = baseHeight + BlindSide(unit.target, altitude) + stagger;
+                float side = BlindSide(unit.target, altitude);
+                if (side == 0f) side = ThinDeck(unit, altitude);
+                wanted = baseHeight + side + stagger;
             }
 
             if (Mathf.Abs(altitude.TargetAltitude - wanted) > AltitudeDeadband) altitude.SetTargetAltitude(wanted);
@@ -1004,6 +1044,26 @@ public partial class AIBattleCommander : MonoBehaviour
         if (dorsal > ventral * BlindSideRatio) return -offset;
         if (ventral > dorsal * BlindSideRatio) return offset;
         return 0f;
+    }
+
+    // Height offset that brings our fire down onto the target's deck (or up into its keel) when that's thinner
+    // than what it shows us flying level - which, against ships that turn their best armour toward the enemy,
+    // it usually is. The weaker of the two, by HullArmor.
+    private const float ThinDeckMargin = 0.08f;
+
+    private float ThinDeck(Unit unit, ShipAltitude self)
+    {
+        UnitHealthManager target = unit.target;
+        if (target == null || !Difficulty.armourTactics) return 0f;
+        if (!target.TryGetComponent(out HullArmor armor) || !target.TryGetComponent(out ShipAltitude theirs)) return 0f;
+        Vector3 toUs = unit.health.transform.position - target.transform.position;
+        toUs.y = 0f;
+        if (toUs.sqrMagnitude < 1f) return 0f;
+        float level = armor.ExpectedMultiplier(toUs);
+        float deck = armor.Multiplier(HullArmor.Face.Dorsal), keel = armor.Multiplier(HullArmor.Face.Ventral);
+        if (Mathf.Max(deck, keel) < level + ThinDeckMargin) return 0f;
+        float offset = BlindSideClearance + theirs.HalfHeight + self.HalfHeight;
+        return deck >= keel ? offset : -offset;
     }
 
     // ---------------- Ambush ----------------
@@ -1318,6 +1378,15 @@ public partial class AIBattleCommander : MonoBehaviour
         }
 
         bool moving = (Object)spaceUnit.stateMachine.currentState == spaceUnit.moveState;
+        // A warship with no enemy inside its reach is out of the fight: the slack below (meant to stop a holding
+        // line weaving about) must not keep it parked there. Measured, Avanti warships spent a quarter of every
+        // battle after first contact with nothing in range, sitting up to 0.3 of their range short of their spot.
+        if (OutOfReach(unit) && Vector3.Distance(destination, unit.lastDestination) > ReachSlack
+            && Time.time - unit.lastOrderedAt >= ReachReorderInterval)
+        {
+            Order(unit, spaceUnit, destination, moving);
+            return;
+        }
         float threshold = RepositionThreshold(unit);
         bool sameOrder = Vector3.Distance(destination, unit.lastDestination) < threshold;
         if (moving && sameOrder) return;
@@ -1327,6 +1396,24 @@ public partial class AIBattleCommander : MonoBehaviour
         if (IsLineCapital(unit) && Time.time - unit.lastOrderedAt < CapitalOrderInterval
             && Vector3.Distance(destination, unit.lastDestination) < threshold * 2.5f) return;
 
+        Order(unit, spaceUnit, destination, moving);
+    }
+
+    private const float ReachReorderInterval = 3f;
+    private const float ReachSlack = 8f;
+
+    // Nothing to shoot: the nearest enemy warship is beyond this ship's longest gun. Carriers (back line by
+    // design), strike craft and a fleet falling back or leaving don't count.
+    private bool OutOfReach(Unit unit)
+    {
+        if (unit.squadron != null || unit.spaceUnit == null || IsCarrier(unit)) return false;
+        if (CurrentStance == Stance.FallBack || Retreating) return false;
+        float range = unit.spaceUnit.maxRange > 0f ? unit.spaceUnit.maxRange : defaultRange;
+        return NearestEnemyShipDistance(unit.health.transform.position) > range;
+    }
+
+    private void Order(Unit unit, SpaceUnit spaceUnit, Vector3 destination, bool moving)
+    {
         unit.lastDestination = destination;
         unit.lastOrderedAt = Time.time;
         spaceUnit.moveState.ClearDestinations();

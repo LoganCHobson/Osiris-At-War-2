@@ -349,8 +349,10 @@ public class Missile : MonoBehaviour
 
         Struck++;
         HullScarring.Impact(hitCollider, point, Velocity, damage);
+        HullArmor.Incoming(Velocity);
         if (hardpoint != null) hardpoint.DealDamage(damage);
         else if (ship != null && !ship.IsDead) ship.DealRandomDamage(damage);
+        HullArmor.Clear();
 
         Explode(point, 1f);
         Sfx.Play(Sfx.Cue.ExplosionSmall, point, warhead.passesThroughShields ? 0.8f : 1f, warhead.passesThroughShields ? 1.1f : 0.85f);

@@ -49,6 +49,7 @@ public class HardpointHealth : MonoBehaviour, IPointerEnterHandler, IPointerExit
         // Already destroyed (its wreck is still on the hull and still gets hit): the shot goes into the ship
         // like any other hull hit - reduced, onto a surviving hardpoint - instead of being lost.
         UnitHealthManager manager = Manager;
+        value = HullArmor.Resolve(manager, value); // Which face of the hull the shot hit (see HullArmor).
         if (destroyed)
         {
             // DealRandomDamage only picks hardpoints still standing, so this can't bounce back here.

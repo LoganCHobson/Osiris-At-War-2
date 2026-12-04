@@ -426,7 +426,9 @@ public class TurretController : MonoBehaviour
         if (DamageLedger.Enabled && targetFilter != TargetFilter.FightersOnly && owner != null && Time.time >= nextGunSampleAt)
         {
             nextGunSampleAt = Time.time + 0.5f;
-            DamageLedger.GunSample(owner, GunState(out float nearestRatio), nearestRatio);
+            DamageLedger.GunState state = GunState(out float nearestRatio);
+            float shipReach = owner.TryGetComponent(out SpaceUnit su) && su.maxRange > 0f ? su.maxRange : 0f;
+            DamageLedger.GunSample(owner, state, nearestRatio, shipReach > 0f && nearestRatio * Range > shipReach);
         }
     }
 
@@ -983,7 +985,12 @@ public class TurretController : MonoBehaviour
                 beamTickAt = Time.time + 0.1f;
                 DamageLedger.Begin(owner, DamageLedger.Weapon.Beam);
                 if (targetMissile != null) targetMissile.TakeHit(beamOwed, false);
-                else if (targetHardpoint != null) targetHardpoint.DealDamage(beamOwed);
+                else if (targetHardpoint != null)
+                {
+                    HullArmor.Incoming(targetHardpoint.transform.position - muzzle.position);
+                    targetHardpoint.DealDamage(beamOwed);
+                    HullArmor.Clear();
+                }
                 DamageLedger.End();
                 beamOwed = 0f;
             }

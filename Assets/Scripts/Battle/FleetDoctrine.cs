@@ -59,9 +59,10 @@ public static class FleetDoctrine
                 case "humanRange": TuneHumanRange = v; break;
                 case "avantiRange": TuneAvantiRange = v; break;
                 case "avantiPop": TuneAvantiPop = v; break;
+                case "armour": HullArmor.Strength = v; break;
             }
         }
-        Debug.Log($"DOCTRINE tune avantiHp={TuneAvantiHealth} avantiGuns={TuneAvantiGuns} humanRange={TuneHumanRange} avantiRange={TuneAvantiRange}");
+        Debug.Log($"DOCTRINE tune avantiHp={TuneAvantiHealth} avantiGuns={TuneAvantiGuns} humanRange={TuneHumanRange} avantiRange={TuneAvantiRange} armour={HullArmor.Strength}");
     }
 
     public static Entry For(bool avanti, ShipType type, bool shipyard)

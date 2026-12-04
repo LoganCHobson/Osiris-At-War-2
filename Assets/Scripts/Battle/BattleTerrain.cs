@@ -107,6 +107,8 @@ public class BattleTerrain : MonoBehaviour
 
     // Dev recordings: guarantee asteroids on the next battle map (one-shot).
     public static bool ForceAsteroids;
+    // Dev sims (-terrain): every map gets this many rocks, like the skirmish setting (0 none, 1 a few, 2 many).
+    public static int SimAsteroids = -1;
 
     private void Generate(Vector3 attackerStart, Vector3 defenderStart, int seed)
     {
@@ -115,12 +117,13 @@ public class BattleTerrain : MonoBehaviour
         float savedCoverage = layout.maxCoverage;
         if (ForceAsteroids) layout.clearMapChance = 0f;
         BattleContext context = BattleContext.Instance;
-        if (context != null && context.isSkirmish && context.skirmishAsteroids >= 0)
+        int rocks = SimAsteroids >= 0 ? SimAsteroids : context != null && context.isSkirmish ? context.skirmishAsteroids : -1;
+        if (rocks >= 0)
         {
-            // The skirmish picked the rocks: none, a few, or a lot.
-            layout.clearMapChance = context.skirmishAsteroids == 0 ? 1f : 0f;
-            if (context.skirmishAsteroids == 1) layout.maxCoverage = savedCoverage * 0.55f;
-            if (context.skirmishAsteroids == 2) layout.maxCoverage = Mathf.Min(0.4f, savedCoverage * 1.6f);
+            // The skirmish (or a dev sim) picked the rocks: none, a few, or a lot.
+            layout.clearMapChance = rocks == 0 ? 1f : 0f;
+            if (rocks == 1) layout.maxCoverage = savedCoverage * 0.55f;
+            if (rocks == 2) layout.maxCoverage = Mathf.Min(0.4f, savedCoverage * 1.6f);
         }
         Vector2 attacker = new Vector2(attackerStart.x, attackerStart.z);
         Vector2 defender = new Vector2(defenderStart.x, defenderStart.z);

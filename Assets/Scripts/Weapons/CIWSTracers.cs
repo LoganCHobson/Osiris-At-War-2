@@ -255,8 +255,10 @@ public class CIWSTracers : MonoBehaviour
             HardpointHealth hardpoint = collider.GetComponentInParent<HardpointHealth>();
             if (hardpoint == null) hardpoint = collider.GetComponentInChildren<HardpointHealth>();
             Laser.Count(TallyKey(round), hardpoint != null ? 0 : 1);
+            HullArmor.Incoming(round.velocity);
             if (hardpoint != null) hardpoint.DealDamage(round.damage);
             else ship.DealRandomDamage(round.damage * HullDamageMultiplier);
+            HullArmor.Clear();
             DamageLedger.End();
             struck = true;
             break;
