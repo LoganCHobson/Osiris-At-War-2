@@ -8,4 +8,6 @@ data:
   selfplay-installs: "9f563435-0d6e-4ef6-90ed-f9c627134c0f"
   # Rebalance guard: the trainer ignores battles from game versions below this. After a release that
   # changes ship stats or combat rules, bump the game version (Player Settings) and set it here.
-  min-client-version: ""
+  # 0.2.0: directional hull armour and terrain-cover AI (12-04), after the 12-01 Avanti vs Human rebalance.
+  # (Battles from before that rebalance were marked rejected in the database by hand.)
+  min-client-version: "0.2.0"
