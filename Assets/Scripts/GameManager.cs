@@ -112,6 +112,8 @@ public class GameManager : MonoBehaviour
             SpawnPlanetDefense(DefensePrefab(context.defenderFaction, shipyard: false), battleStationLocalOffset, isShipyardBonus: false, isBattleStation: true);
         }
 
+        if (context.defenderHasStargate) SpawnStargate(context.defenderFaction);
+
         if (!context.isSkirmish && context.batterySide >= 0)
         {
             bool batteryAttacks = context.batterySide == 0;
@@ -203,6 +205,7 @@ public class GameManager : MonoBehaviour
             {
                 if (context.defenderHasShipyard) context.ReportShipyardDestroyed();
                 if (context.defenderHasBattleStation) context.ReportBattleStationDestroyed();
+                if (context.defenderHasStargate) context.ReportStargateDisabled();
             }
 
             Veterancy.Award(context, attackerLost); // Survivors' experience, now losses and retreats are settled.
@@ -434,6 +437,45 @@ public class GameManager : MonoBehaviour
         new[] { ShipType.Destroyer, ShipType.Destroyer, ShipType.Corvette },
         new[] { ShipType.Battleship, ShipType.Destroyer, ShipType.Destroyer, ShipType.Corvette },
     };
+
+    public Vector3 stargateLocalOffset = new Vector3(0f, 0f, -420f);
+    public const float StargateScale = 2.4f;
+    public const float StargateHealthScale = 10f;
+    private static readonly ShipType[] StargateGuard =
+        { ShipType.Battleship, ShipType.Battleship, ShipType.Destroyer, ShipType.Destroyer, ShipType.Destroyer, ShipType.Corvette, ShipType.Corvette };
+
+    private void SpawnStargate(Faction faction)
+    {
+        GameObject prefab = DefensePrefab(faction, shipyard: false);
+        if (prefab == null) return;
+        Vector3 basePosition = defenderShipSpawnPoint != null ? defenderShipSpawnPoint.position : Vector3.zero;
+        Quaternion rotation = defenderShipSpawnPoint != null ? defenderShipSpawnPoint.rotation : Quaternion.identity;
+        GameObject gate = Instantiate(prefab, basePosition + rotation * stargateLocalOffset, rotation);
+        gate.name = "Orion Stargate";
+        gate.transform.localScale *= StargateScale;
+        UnitHealthManager health = gate.GetComponent<UnitHealthManager>();
+        if (health != null)
+        {
+            health.isStargate = true;
+            foreach (HardpointHealth part in gate.GetComponentsInChildren<HardpointHealth>(true)) part.maxHealth *= StargateHealthScale;
+            health.maxHealth *= StargateHealthScale;
+        }
+        ApplyAllegiance(gate, false);
+        BattleTerrain.Instance?.AddDefenseZone(health, false);
+
+        if (faction == null || faction.roster == null) return;
+        Vector3 forward = rotation * Vector3.forward, right = rotation * Vector3.right;
+        float radius = DefenseRadius(prefab) * StargateScale;
+        for (int i = 0; i < StargateGuard.Length; i++)
+        {
+            Ship ship = faction.roster.Find(s => s != null && s.prefab != null && s.prefab.TryGetComponent(out SpaceUnit u) && u.shipType == StargateGuard[i]);
+            if (ship == null) continue;
+            float side = (i - (StargateGuard.Length - 1) / 2f) * 34f;
+            Vector3 position = gate.transform.position + forward * (radius + 45f) + right * side;
+            if (UnityEngine.AI.NavMesh.SamplePosition(position, out UnityEngine.AI.NavMeshHit hit, 40f, UnityEngine.AI.NavMesh.AllAreas)) position = hit.position;
+            SpawnShip(ship, position, rotation, false, fromRoster: false);
+        }
+    }
 
     private void SpawnShipyardGuard(Vector3 yard, Quaternion facing, float yardRadius)
     {

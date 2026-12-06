@@ -81,7 +81,7 @@ public partial class FactionBrain
         get
         {
             float best = 0f;
-            foreach (Ship ship in faction.roster)
+            foreach (Ship ship in faction.Buildable)
             {
                 if (ship != null && ship.fleetRole == FleetRole.Line) best = Mathf.Max(best, ship.combatPower);
             }

@@ -58,6 +58,7 @@ public class GroundBattleContext : MonoBehaviour
     public bool[] munitions = new bool[2];
     public bool[] spaceport = new bool[2];
     public bool[] airfield = new bool[2];
+    public float[] antiAir = new float[2];
     public int sabotageSlot = -1;
     public bool[] capital = new bool[2];
     public bool[] supplied = { true, true };
@@ -130,6 +131,7 @@ public class GroundBattleContext : MonoBehaviour
         munitions = new bool[2];
         spaceport = new bool[2];
         airfield = new bool[2];
+        antiAir = new float[2];
         sabotageSlot = -1;
         capital = new bool[2];
         supplied = new[] { true, true };
@@ -173,9 +175,16 @@ public class GroundBattleContext : MonoBehaviour
             Faction faction = side == GroundBattleRules.Attacker ? attacker : defender;
             munitions[side] = faction != null && GroundBuildings.Has(planet, faction, GroundBuildingKind.MunitionsPlant);
             spaceport[side] = faction != null && GroundBuildings.Has(planet, faction, GroundBuildingKind.Spaceport);
-            airfield[side] = faction != null && GroundBuildings.Has(planet, faction, GroundBuildingKind.Airfield);
+            airfield[side] = faction != null && (GroundBuildings.Has(planet, faction, GroundBuildingKind.Airfield) || (GroundWar.HoldsOrbit(planet, faction) && planet.connections.Any(n => n != null && n.owner == faction && GroundBuildings.Has(n, faction, GroundBuildingKind.Airfield))));
             capital[side] = faction != null && GroundWar.Capital(planet) is Sector seat && seat.owner == faction;
             supplied[side] = faction == null || GroundWar.HoldsOrbit(planet, faction) || (side != GroundBattleRules.Attacker && target.owner == faction ? GroundCampaign.Supplied(planet, target) : planet.Sectors.Any(s => s.owner == faction && GroundCampaign.Supplied(planet, s)));
+        }
+
+        for (int side = 0; side < 2; side++)
+        {
+            Faction enemy = side == GroundBattleRules.Attacker ? defender : attacker;
+            int sites = enemy == null ? 0 : (GroundBuildings.Has(planet, enemy, GroundBuildingKind.Airfield) ? 1 : 0) + (GroundBuildings.Has(planet, enemy, GroundBuildingKind.DefenseBattery) ? 1 : 0);
+            antiAir[side] = Mathf.Min(GroundBattleRules.AntiAirCap, sites * GroundBattleRules.AntiAirPerSite);
         }
 
         attackerModifier = GroundWar.Modifier(planet, attackingFaction, false);

@@ -23,6 +23,7 @@ public class GroundHud : MonoBehaviour
     public Image reinforceFill;
     public Image strikeFill;
     public Image bombingFill;
+    public Image strafeFill;
     public Image bombardFill;
     public Button reinforceButton;
     public TMP_Text reinforceLabel;
@@ -30,6 +31,8 @@ public class GroundHud : MonoBehaviour
     public TMP_Text strikeLabel;
     public Button bombingButton;
     public TMP_Text bombingLabel;
+    public Button strafeButton;
+    public TMP_Text strafeLabel;
     public Button bombardButton;
     public TMP_Text bombardLabel;
     public Button retreatButton;
@@ -89,6 +92,7 @@ public class GroundHud : MonoBehaviour
         if (reinforceButton != null) reinforceButton.onClick.AddListener(() => Battle?.Reinforce(Battle.PlayerSide));
         if (strikeButton != null) strikeButton.onClick.AddListener(() => GroundSelection.Instance?.BeginStrike(GroundStrike.Lance));
         if (bombingButton != null) bombingButton.onClick.AddListener(() => GroundSelection.Instance?.BeginStrike(GroundStrike.BombingRun));
+        if (strafeButton != null) strafeButton.onClick.AddListener(() => GroundSelection.Instance?.BeginStrike(GroundStrike.Strafe));
         if (bombardButton != null) bombardButton.onClick.AddListener(() => GroundSelection.Instance?.BeginStrike(GroundStrike.Bombardment));
         if (retreatButton != null) retreatButton.onClick.AddListener(() => Battle?.Retreat());
         if (evacuateButton != null) evacuateButton.onClick.AddListener(() => GroundSelection.Instance?.EvacuateSelected());
@@ -180,7 +184,7 @@ public class GroundHud : MonoBehaviour
         if (selection != null && selection.Targeting == GroundSelection.Mode.Strike)
         {
             header = GroundBattleRules.StrikeName(selection.PendingStrike);
-            body = selection.PendingStrike == GroundStrike.BombingRun
+            body = GroundBattleRules.IsAirRun(selection.PendingStrike)
                 ? "Press where the run starts, drag the direction it flies, release to call it in. Right-click cancels."
                 : "Click the target area. Right-click cancels.";
         }
@@ -224,6 +228,7 @@ public class GroundHud : MonoBehaviour
             playing && battle.CanReinforce(side));
         StrikeButton(battle, side, playing, GroundStrike.Lance, strikeButton, strikeLabel, strikeFill);
         StrikeButton(battle, side, playing, GroundStrike.BombingRun, bombingButton, bombingLabel, bombingFill);
+        StrikeButton(battle, side, playing, GroundStrike.Strafe, strafeButton, strafeLabel, strafeFill);
         StrikeButton(battle, side, playing, GroundStrike.Bombardment, bombardButton, bombardLabel, bombardFill);
         SetButton(retreatButton, retreatLabel, playing && side == GroundBattleRules.Attacker, "Retreat to orbit", playing);
         bool evac = selection != null && selection.CanEvacuateSelected;
@@ -322,7 +327,9 @@ public class GroundHud : MonoBehaviour
             };
             int side = battle.PlayerSide;
             if (battle.StrikeAvailable(side, GroundStrike.Lance)) notes.Add("Orbital support: strike and bombardment available");
-            if (battle.StrikeAvailable(side, GroundStrike.BombingRun)) notes.Add("Air wing: bombing runs available");
+            if (battle.StrikeAvailable(side, GroundStrike.Strafe)) notes.Add("Air wing: bombing and strafing runs available");
+            else if (battle.StrikeAvailable(side, GroundStrike.BombingRun)) notes.Add("Fleet bombers: bombing runs available");
+            if (context.antiAir != null && context.antiAir[side] > 0f) notes.Add($"Enemy anti-air: {Mathf.RoundToInt(context.antiAir[side] * 100f)}% chance to shoot down air runs");
             if (context.munitions[side]) notes.Add("Munitions plant held: reinforcements cost less");
             if (context.spaceport[side]) notes.Add("Spaceport held: faster drop pods");
             if (context.capital[side]) notes.Add("Capital held: more requisition");

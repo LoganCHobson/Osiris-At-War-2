@@ -8,7 +8,7 @@ using UnityEngine;
 // that applies damage (Begin/End); HardpointHealth and ShieldGenerator report what actually landed.
 public static class DamageLedger
 {
-    public enum Weapon { None, Battery, PointDefence, Gatling, Beam, Missile, Torpedo, CraftGuns, MiniMissile, Bomb, Breakup, Asteroids, IonStorm }
+    public enum Weapon { None, Battery, PointDefence, Gatling, Beam, Missile, Torpedo, CraftGuns, MiniMissile, Bomb, Breakup, Asteroids, IonStorm, Mine }
 
     public static bool Enabled;
 
@@ -133,7 +133,7 @@ public static class DamageLedger
     public static void Hull(UnitHealthManager target, float amount, bool destroyedHardpoint)
     {
         if (!Enabled || amount <= 0f || (sourceSet && weapon == Weapon.Breakup)) return;
-        if (!(sourceSet && (weapon == Weapon.Asteroids || weapon == Weapon.IonStorm))) ContactMade = true;
+        if (!(sourceSet && (weapon == Weapon.Asteroids || weapon == Weapon.IonStorm || weapon == Weapon.Mine))) ContactMade = true;
         Line line = LineFor(target);
         line.hull += amount; line.hits++;
         if (destroyedHardpoint && target != null && target.GetComponent<Squadron>() != null) line.craftKills++;

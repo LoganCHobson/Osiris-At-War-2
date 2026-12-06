@@ -18,6 +18,7 @@ public class SettingsPanel : MonoBehaviour
     public SliderRowView masterVolume;
     public SliderRowView musicVolume;
     public SliderRowView effectsVolume;
+    public SliderRowView voiceVolume;
 
     [Header("Display")]
     public SelectorView windowMode;
@@ -115,6 +116,7 @@ public class SettingsPanel : MonoBehaviour
         VolumeRow(masterVolume, GameSettings.MasterVolume, v => GameSettings.MasterVolume = v);
         VolumeRow(musicVolume, GameSettings.MusicVolume, v => GameSettings.MusicVolume = v);
         VolumeRow(effectsVolume, GameSettings.EffectsVolume, v => GameSettings.EffectsVolume = v);
+        if (voiceVolume != null) VolumeRow(voiceVolume, GameSettings.VoiceVolume, v => GameSettings.VoiceVolume = v);
     }
 
     private static void VolumeRow(SliderRowView row, float value, System.Action<float> set)

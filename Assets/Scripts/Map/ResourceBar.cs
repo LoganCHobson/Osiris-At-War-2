@@ -59,7 +59,7 @@ public class ResourceBar : MonoBehaviour
         foreach (Planet planet in Planet.All)
         {
             if (planet.owner != faction) continue;
-            income += Planet.BaseIncome + (planet.hasTaxOffice ? Planet.TaxOfficeIncome : 0);
+            income += planet.Income;
         }
         return income;
     }

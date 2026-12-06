@@ -28,6 +28,7 @@ public class BattleContext : MonoBehaviour
     public List<ShipEntry> defenderRoster = new List<ShipEntry>();
 
     public string destinationPlanetName;
+    public string attackerOrigin;
     public PlanetAppearance destinationAppearance;
 
     public bool defenderHasShipyard;
@@ -37,6 +38,9 @@ public class BattleContext : MonoBehaviour
     public bool defenderShipyardSurvived = true;
     public bool defenderHasBattleStation;
     public bool defenderBattleStationSurvived = true;
+    public bool defenderHasStargate;
+    public bool defenderStargateSurvived = true;
+    public int defenderMinefield;
     public int batterySide = -1;
     public bool batteryAvanti;
 
@@ -84,6 +88,7 @@ public class BattleContext : MonoBehaviour
         GalacticFleet firstDefender = attacker.FindOpposingFleet(planet);
 
         attackerFaction = attacker.faction;
+        attackerOrigin = attacker.launchedFrom;
         defenderFaction = firstDefender != null ? firstDefender.faction : planet != null ? planet.owner : null;
 
         AddFleet(attacker, attackerFleetNames, attackerTokens);
@@ -111,6 +116,9 @@ public class BattleContext : MonoBehaviour
         defenderHasShipyard = planet != null && planet.hasCapitalShipyard;
         defenderShipyardTier = planet != null ? planet.ShipyardTier : 0;
         defenderHasBattleStation = planet != null && planet.hasBattleStation;
+        defenderHasStargate = planet != null && planet.StargateActive && planet.owner == defenderFaction;
+        defenderStargateSurvived = true;
+        defenderMinefield = planet != null && planet.owner == defenderFaction ? planet.minefieldLevel : 0;
         batterySide = -1;
         if (planet != null && GroundCampaign.BatteryActive(planet, out Faction batteryHolder))
         {
@@ -239,6 +247,12 @@ public class BattleContext : MonoBehaviour
         defenderShipyardSurvived = false;
     }
 
+    public void ReportStargateDisabled()
+    {
+        if (IsLocked) return;
+        defenderStargateSurvived = false;
+    }
+
     public void ReportBattleStationDestroyed()
     {
         if (IsLocked) return;
@@ -248,6 +262,7 @@ public class BattleContext : MonoBehaviour
     public void Clear()
     {
         hasPendingBattle = false;
+        attackerOrigin = null;
         batterySide = -1;
         batteryAvanti = false;
         attackerFaction = null;
@@ -266,6 +281,9 @@ public class BattleContext : MonoBehaviour
         defenderShipyardSurvived = true;
         defenderHasBattleStation = false;
         defenderBattleStationSurvived = true;
+        defenderHasStargate = false;
+        defenderStargateSurvived = true;
+        defenderMinefield = 0;
         attackerStartPower = 0f;
         defenderStartPower = 0f;
         attackerStartRoster.Clear();

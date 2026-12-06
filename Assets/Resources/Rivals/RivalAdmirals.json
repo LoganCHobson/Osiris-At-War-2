@@ -54,6 +54,18 @@
       ],
       "onOutnumbers": [
         "You come with more ships than courage. Numbers do not make a navy."
+      ],
+      "onStrikeCraft": [
+        "Fighter wings again. The Imperial flak batteries were built for exactly this.",
+        "Your sky is full of gnats. The Empire has always had a cure for gnats."
+      ],
+      "onAutoresolve": [
+        "You let lesser officers fight for you. The Empire never forgets who was absent from the field.",
+        "Not even present for your own battles? The throne would have had you flogged."
+      ],
+      "onStaging": [
+        "Always from the same world. The Empire studies its enemies' habits - and their doorsteps.",
+        "You march from the same gate every time. I have posted sentries there."
       ]
     },
     {
@@ -110,6 +122,18 @@
       ],
       "onOutnumbers": [
         "More ships, more fuel."
+      ],
+      "onStrikeCraft": [
+        "Fighters and bombers by the hundred. Kindling, all of it.",
+        "Send your wings. I've lit the sky for them."
+      ],
+      "onAutoresolve": [
+        "You won't even come to watch. Afraid of the smoke?",
+        "Fighting from a distance again. The ash still finds you."
+      ],
+      "onStaging": [
+        "You always come from the same world. I know which world burns first.",
+        "Same staging world, same road. I'll salt it with fire."
       ]
     },
     {
@@ -166,6 +190,18 @@
       ],
       "onOutnumbers": [
         "You bring a multitude. Multitudes have knelt before."
+      ],
+      "onStrikeCraft": [
+        "Your little winged sinners swarm again. The temple guns absolve them.",
+        "So many wings. The gods prefer them clipped."
+      ],
+      "onAutoresolve": [
+        "You do not even attend your own rites. The gods notice.",
+        "Others fight in your name while you hide. Cowardice is a sin, outsider."
+      ],
+      "onStaging": [
+        "Every pilgrimage begins at the same shrine. We will be waiting at its gate.",
+        "Always from the same world. We have consecrated the road between us."
       ]
     },
     {
@@ -222,6 +258,18 @@
       ],
       "onOutnumbers": [
         "You rely on numbers. Numbers are a supply problem, not a strategy."
+      ],
+      "onStrikeCraft": [
+        "Strike craft heavy, as always. My interceptor squadrons are rested and fuelled.",
+        "Your wings are predictable. I have adjusted."
+      ],
+      "onAutoresolve": [
+        "You delegate your battles. I read the reports you never do.",
+        "You trust your subordinates to fight me. That is a mistake I intend to repeat for you."
+      ],
+      "onStaging": [
+        "You stage from the same world every time. I have moved my pickets accordingly.",
+        "Your staging world is known to me. So are its exits."
       ]
     },
     {
@@ -278,6 +326,18 @@
       ],
       "onOutnumbers": [
         "You overspend on hulls. I can price that in."
+      ],
+      "onStrikeCraft": [
+        "All those wings. Fighters are a recurring cost, you know.",
+        "Strike craft again. My interceptors are cheaper than your bombers."
+      ],
+      "onAutoresolve": [
+        "Paying others to lose your battles? Shrewd. Not effective, but shrewd.",
+        "You never come in person. I prefer to negotiate with principals."
+      ],
+      "onStaging": [
+        "Always the same depot, the same road. Predictability is a liability on any ledger.",
+        "You keep launching from one world. I've priced in its loss."
       ]
     },
     {
@@ -334,6 +394,18 @@
       ],
       "onOutnumbers": [
         "More ships than me again? More loot then!"
+      ],
+      "onStrikeCraft": [
+        "Little fighters again! The lads have a bet on who swats the most.",
+        "Your bugs are back. Get the nets, boys!"
+      ],
+      "onAutoresolve": [
+        "You won't even come out to play? Then who's telling the stories?",
+        "Another fight without you. Where's the glory in that?"
+      ],
+      "onStaging": [
+        "Same world, same road, every time! We've built a camp by your door.",
+        "You always come from the same place. Easy hunting."
       ]
     }
   ]

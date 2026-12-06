@@ -163,10 +163,14 @@ public class PlanetTooltip : MonoBehaviour
         builder.Clear();
         builder.Append("Owner: ").Append(MapText.Colored(planet.owner)).Append('\n');
         builder.Append("World: ").Append(planet.Appearance.DisplayName).Append('\n');
+        if (planet.special != PlanetSpecial.None)
+            builder.Append(MapText.Tint(Planet.SpecialName(planet.special), MapText.Good)).Append(": ").Append(Planet.SpecialEffect(planet.special)).Append('\n');
+        if (planet.HasStargate)
+            builder.Append(MapText.Tint("Orion Stargate", MapText.Good)).Append(planet.StargateActive ? " - online" : " - disabled").Append('\n');
 
         if (planet.owner != null && inVision)
         {
-            int income = Planet.BaseIncome + (planet.hasTaxOffice ? Planet.TaxOfficeIncome : 0);
+            int income = planet.Income;
             float interval = EconomyManager.Instance != null ? EconomyManager.Instance.taxTickInterval : 20f;
             builder.Append("Income: ").Append(MapText.Tint($"+{income}", MapText.Good)).Append($" every {MapText.RealTime(interval)}\n");
         }
@@ -176,6 +180,7 @@ public class PlanetTooltip : MonoBehaviour
             builder.Append("Buildings: ");
             AppendBuildings(planet.hasTaxOffice, planet.hasCapitalShipyard, planet.hasBattleStation);
             builder.Append('\n');
+            if (planet.minefieldLevel > 0) builder.Append("Minefield: level ").Append(planet.minefieldLevel).Append('\n');
         }
 
         if (planet.canBuildCapitalShipyard && !(inVision && planet.hasCapitalShipyard))

@@ -74,7 +74,7 @@ public class BattlePrompt : MonoBehaviour
 
             if (!next.attacker.HasBattleAt(next.planet))
             {
-                next.attacker.AwaitingBattle = false;
+                next.attacker.FinishArrival(next.planet);
                 continue;
             }
 
@@ -162,7 +162,9 @@ public class BattlePrompt : MonoBehaviour
 
         string chanceColor = winChance >= 0.7f ? "#8EE59A" : winChance >= 0.4f ? "#FFD27A" : "#FF7766";
         string losses = parts.Count == 0 ? "with next to no losses" : "losing about " + string.Join(", ", parts);
-        return $"\n<size=85%>Autoresolve: <color={chanceColor}>{winChance * 100f:0}% to win</color>, {losses}</size>";
+        float wipeout = playerAttacking ? forecast.attackerWipeout : forecast.defenderWipeout;
+        string risk = wipeout >= 0.05f ? $"\n<color=#FF7766>{wipeout * 100f:0}% chance the fleet is wiped out</color>" : "";
+        return $"\n<size=85%>Autoresolve: <color={chanceColor}>{winChance * 100f:0}% to win</color>, {losses}{risk}</size>";
     }
 
     public void BattleNow()
@@ -206,7 +208,7 @@ public class BattlePrompt : MonoBehaviour
 
         bool attackerWon = battle.attacker.ResolveAutomatically(planet);
         bool playerWon = playerAttacking == attackerWon;
-        (RivalAdmiral rival, string parting) = Rivals.RecordAutoresolve(enemy, playerWon, playerAttacking);
+        (RivalAdmiral rival, string parting) = Rivals.RecordAutoresolve(enemy, playerWon, playerAttacking, battle.attacker.launchedFrom);
         TransmissionPanel.Show(rival, parting, delay: 0.5f);
 
         BattleResult result = new BattleResult

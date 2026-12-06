@@ -521,6 +521,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dagobah Major 2
       objectReference: {fileID: 0}
@@ -3624,6 +3628,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Naboo
@@ -8104,6 +8112,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Tatooine Prime 2
       objectReference: {fileID: 0}
@@ -9376,6 +9388,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Coruscant Major 2
@@ -14208,6 +14224,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Bespin Outpost 2
       objectReference: {fileID: 0}
@@ -14605,6 +14625,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Ryloth Major 2
@@ -15647,6 +15671,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 6cc92e8569804452886ab521e84bb8a2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Yavin Minor
@@ -17519,7 +17547,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 47252796550552142, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: m_Name
-      value: Planet_Alderaan Minor 2
+      value: Planet_Orion
       objectReference: {fileID: 0}
     - target: {fileID: 3766891761663077674, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: m_LocalScale.x
@@ -17579,7 +17607,11 @@ PrefabInstance:
       objectReference: {fileID: 11400000, guid: 6cc92e8569804452886ab521e84bb8a2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
-      value: Alderaan Minor 2
+      value: Orion
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: minefieldLevel
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: appearance.seed
@@ -18233,6 +18265,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Naboo Minor
@@ -19690,6 +19726,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: c604a5a639a54f4b992a31a977a1e46a, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Corellia Nadir
@@ -21285,6 +21325,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Sullust Prime 2
       objectReference: {fileID: 0}
@@ -21976,6 +22020,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dantooine Major
@@ -31310,6 +31358,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 45041b6e255f47c9908ae8c413fb8d76, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Alderaan Major
       objectReference: {fileID: 0}
@@ -31627,6 +31679,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Mygeeto 2
@@ -37946,6 +38002,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 3abca19e0bae48d79acbf4ffba0e65b9, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Endor Major
       objectReference: {fileID: 0}
@@ -40243,6 +40303,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Tatooine
@@ -43854,6 +43918,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Yavin Prime
       objectReference: {fileID: 0}
@@ -46511,6 +46579,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dantooine Major 2
       objectReference: {fileID: 0}
@@ -46813,6 +46885,7 @@ MonoBehaviour:
   defenderTokens: []
   defenderRoster: []
   destinationPlanetName: 
+  attackerOrigin: 
   destinationAppearance:
     generated: 0
     archetype: 0
@@ -46854,6 +46927,9 @@ MonoBehaviour:
   defenderShipyardSurvived: 1
   defenderHasBattleStation: 0
   defenderBattleStationSurvived: 1
+  defenderHasStargate: 0
+  defenderStargateSurvived: 1
+  defenderMinefield: 0
   batterySide: -1
   batteryAvanti: 0
   attackerStartPower: 0
@@ -47288,6 +47364,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Tatooine Reach
@@ -52648,6 +52728,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Naboo Expanse
       objectReference: {fileID: 0}
@@ -53923,6 +54007,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: c604a5a639a54f4b992a31a977a1e46a, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Mustafar Major
@@ -55276,6 +55364,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: c604a5a639a54f4b992a31a977a1e46a, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Utapau Expanse
       objectReference: {fileID: 0}
@@ -56248,6 +56340,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Kashyyyk Major 2
@@ -60565,6 +60661,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Ryloth Prime 2
       objectReference: {fileID: 0}
@@ -63958,6 +64058,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Ryloth
       objectReference: {fileID: 0}
@@ -64948,6 +65052,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dantooine
@@ -67017,6 +67125,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Alderaan Anchorage
       objectReference: {fileID: 0}
@@ -67344,6 +67456,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: c604a5a639a54f4b992a31a977a1e46a, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Yavin Expanse
@@ -70599,6 +70715,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Mustafar Terminus
@@ -75745,6 +75865,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Yavin 2
       objectReference: {fileID: 0}
@@ -78462,6 +78586,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Ryloth Prime
       objectReference: {fileID: 0}
@@ -78827,6 +78955,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Mustafar Prime
@@ -79492,6 +79624,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 8862c06a9ce5483ba31c7f842dc4e6b2, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Geonosis Minor
@@ -80509,6 +80645,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Geonosis Outpost
@@ -82938,6 +83078,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Kamino
       objectReference: {fileID: 0}
@@ -84261,6 +84405,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Tatooine 2
       objectReference: {fileID: 0}
@@ -84929,6 +85077,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dantooine Minor 2
@@ -87534,6 +87686,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: c604a5a639a54f4b992a31a977a1e46a, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Utapau Reach
       objectReference: {fileID: 0}
@@ -88308,6 +88464,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Kamino 2
@@ -96446,6 +96606,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 3abca19e0bae48d79acbf4ffba0e65b9, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Felucia Prime
       objectReference: {fileID: 0}
@@ -100256,6 +100420,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 11400000, guid: 43531cf843ea4ab890a68d2911dad4d2, type: 2}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Utapau Anchorage
       objectReference: {fileID: 0}
@@ -103530,6 +103698,10 @@ PrefabInstance:
       propertyPath: owner
       value: 
       objectReference: {fileID: 11400000, guid: 5e19f2026b1f44468191065423398376, type: 2}
+    - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
+      propertyPath: special
+      value: 2
+      objectReference: {fileID: 0}
     - target: {fileID: 6768616798481818217, guid: 78043eec782b41d48975adbd07015c89, type: 3}
       propertyPath: planetName
       value: Dantooine 2

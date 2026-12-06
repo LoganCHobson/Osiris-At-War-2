@@ -43,7 +43,7 @@ public class GroundRoster : ScriptableObject
         bool avanti = faction.IsAvanti;
         foreach (RegimentType type in All)
         {
-            if (!type.militia && type.trainable && type.avanti == avanti) list.Add(type);
+            if (!type.militia && type.trainable && type.avanti == avanti && Eras.Unlocked(type)) list.Add(type);
         }
         return list;
     }

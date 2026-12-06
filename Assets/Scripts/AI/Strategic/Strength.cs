@@ -4,6 +4,8 @@ public static class Strength
 {
     public const float ShipyardPower = 150f;
     public const float BattleStationPower = 500f;
+    public const float StargatePower = 4000f;
+    public const float MinefieldPower = 150f;
     public const float DefaultShipPower = 100f;
 
     public static float Of(List<Ship> roster)
@@ -41,7 +43,7 @@ public static class Strength
     public static float Defenses(Planet planet)
     {
         if (planet == null) return 0f;
-        return Shipyards.Power(planet.ShipyardTier) + (planet.hasBattleStation ? BattleStationPower : 0f);
+        return Shipyards.Power(planet.ShipyardTier) + (planet.hasBattleStation ? BattleStationPower : 0f) + (planet.StargateActive ? StargatePower : 0f) + planet.minefieldLevel * MinefieldPower;
     }
 
     public static bool IsPlayer(Faction faction)

@@ -14,7 +14,6 @@ public class HeroRoster : MonoBehaviour
     public static readonly HashSet<string> fallen = new HashSet<string>();
 
     private float nextCheckAt;
-    private bool placed;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Hook()
@@ -54,11 +53,7 @@ public class HeroRoster : MonoBehaviour
         // Give the map a moment to restore its fleets after a scene change before judging anyone.
         if (Time.timeSinceLevelLoad < 1f) return;
 
-        if (!placed)
-        {
-            placed = true;
-            PlaceNewHeroes();
-        }
+        PlaceNewHeroes();
         CheckForFallen();
     }
 
@@ -66,22 +61,67 @@ public class HeroRoster : MonoBehaviour
     {
         foreach (HeroDefinition hero in HeroDefinition.All)
         {
-            if (joined.Contains(hero.id) || fallen.Contains(hero.id)) continue;
+            if (!hero.auto || !Eras.Unlocked(hero) || joined.Contains(hero.id) || fallen.Contains(hero.id)) continue;
+            Join(hero, null, null);
+        }
+    }
 
-            Ship type = SaveRegistry.FindShip(hero.shipClass);
-            GalacticFleet fleet = StrongestFleetOf(hero.factionName);
-            if (type == null || fleet == null) continue; // Faction not on this map (or already wiped out).
+    public static bool Join(HeroDefinition hero, Planet at, List<string> escort)
+    {
+        if (hero == null || joined.Contains(hero.id) || fallen.Contains(hero.id)) return false;
+        Ship type = SaveRegistry.FindShip(hero.shipClass);
+        Faction faction = HeroProgress.FactionNamed(hero.factionName);
+        GalacticFleet fleet = at != null && faction != null ? FleetAt(at, faction) : StrongestFleetOf(hero.factionName);
+        if (type == null || fleet == null) return false;
 
-            ShipEntry flagship = new ShipEntry { type = type, shipName = hero.flagshipName, hero = hero.id };
-            ShipNames.Reserve(flagship.shipName);
-            fleet.ships.Insert(0, flagship); // Heroes lead their fleet.
-            joined.Add(hero.id);
+        ShipEntry flagship = new ShipEntry { type = type, shipName = hero.flagshipName, hero = hero.id };
+        ShipNames.Reserve(flagship.shipName);
+        fleet.ships.Insert(0, flagship);
+        AddShips(fleet, escort);
+        joined.Add(hero.id);
 
-            if (fleet.faction != null && fleet.faction.isPlayerFaction)
+        if (fleet.faction != null && Strength.IsPlayer(fleet.faction))
+        {
+            Toast.Show($"{hero.title} {hero.name} has joined your fleet aboard the {hero.flagshipName}");
+        }
+        return true;
+    }
+
+    public static void Reinforce(Faction faction, Planet at, List<string> ships)
+    {
+        if (faction == null || ships == null || ships.Count == 0) return;
+        GalacticFleet fleet = at != null ? FleetAt(at, faction) : StrongestFleetOf(faction.factionName);
+        if (fleet != null) AddShips(fleet, ships);
+    }
+
+    private static void AddShips(GalacticFleet fleet, List<string> ships)
+    {
+        if (ships == null) return;
+        foreach (string id in ships)
+        {
+            Ship type = SaveRegistry.FindShip(id);
+            if (type != null) fleet.ships.Add(ShipEntry.New(type, fleet.faction));
+        }
+    }
+
+    private static GalacticFleet FleetAt(Planet planet, Faction faction)
+    {
+        foreach (GalacticFleet existing in GalacticFleet.All)
+        {
+            if (existing != null && existing.faction == faction && existing.IsPresentAt(planet) && !existing.IsTraveling) return existing;
+        }
+        if (planet.owner == faction && FleetPanel.Instance != null)
+        {
+            for (int slot = 0; slot < Planet.FleetSlotCount; slot++)
             {
-                Toast.Show($"{hero.title} {hero.name} has joined your fleet aboard the {hero.flagshipName}");
+                if (planet.GetFleetInSlot(slot) != null) continue;
+                GalacticFleet created = FleetPanel.Instance.CreateFleetInSlot(planet, slot);
+                if (created == null) break;
+                created.faction = faction;
+                return created;
             }
         }
+        return StrongestFleetOf(faction.factionName);
     }
 
     private static GalacticFleet StrongestFleetOf(string factionName)
@@ -115,6 +155,7 @@ public class HeroRoster : MonoBehaviour
             }
         }
 
+        List<HeroDefinition> successors = new List<HeroDefinition>();
         foreach (string id in joined)
         {
             if (fallen.Contains(id) || present.Contains(id)) continue;
@@ -122,11 +163,20 @@ public class HeroRoster : MonoBehaviour
             fallen.Add(id);
             HeroDefinition hero = HeroDefinition.Find(id);
             if (hero == null) continue;
+            EraEvents.HeroFell(hero);
+            successors.Add(hero);
 
             bool ours = hero.factionName == PlayerFactionName();
             Toast.Show(ours
                 ? $"{hero.title} {hero.name} has fallen with the {hero.flagshipName}"
                 : $"Enemy {hero.title.ToLowerInvariant()} {hero.name} has been killed - the {hero.flagshipName} is destroyed");
+        }
+
+        foreach (HeroDefinition hero in successors)
+        {
+            HeroDefinition heir = HeroDefinition.Find(hero.successor);
+            if (heir != null && Join(heir, null, null) && !Strength.IsPlayer(HeroProgress.FactionNamed(heir.factionName)))
+                Toast.Show($"{heir.title} {heir.name} takes command for the {heir.factionName} aboard the {heir.flagshipName}");
         }
     }
 

@@ -36,7 +36,7 @@ public class ShipEntry
     public Veterancy.Rank Rank => Veterancy.RankOf(xp);
 
     // The class's numbers (a hero's flagship and a veteran crew count for a little more).
-    public float combatPower => type == null ? 0f : type.combatPower * (IsHero && Hero != null ? Hero.powerMultiplier : 1f)
+    public float combatPower => type == null ? 0f : type.combatPower * (IsHero && Hero != null ? Hero.Power : 1f)
                                                     * Veterancy.PowerMultiplier(xp);
     public int populationCost => type != null && !IsTransport ? type.populationCost : 0;
     public int cost => type != null ? type.cost : 0;

@@ -23,6 +23,9 @@ public class SaveData
     public List<string> heroesFallen = new List<string>();
     public List<string> groundHeroesFallen = new List<string>();
     public List<Rivals.Dossier> rivals = new List<Rivals.Dossier>(); // what each warlord admiral remembers
+    public Eras.State era = new Eras.State();
+    public List<string> eraEvents = new List<string>();
+    public List<HeroProgress.Record> heroProgress = new List<HeroProgress.Record>();
 
     // Shown in the save list.
     public int playerPlanets;
@@ -47,6 +50,7 @@ public class PlanetSave
     public bool hasCapitalShipyard;
     public int shipyardTier; // 0 in saves from before tiers (= Shipyards.LegacyTier)
     public bool hasBattleStation;
+    public int minefieldLevel = -1;
     public bool pendingStation;
     public int pendingYardTier;
     public float constructionRemaining;
@@ -73,6 +77,7 @@ public class SectorSave
     public float humans;
     public float captives;
     public float unrest;
+    public float revolt;
     public float siegeTime;
     public float deportProgress;
     public bool deporting;
@@ -98,6 +103,7 @@ public class RegimentOrderSave
     public float remainingTime;
     public string hero;
     public int region = -1;
+    public string deliverTo;
 }
 
 [System.Serializable]

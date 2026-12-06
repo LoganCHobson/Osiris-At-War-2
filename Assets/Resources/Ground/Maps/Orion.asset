@@ -10,9 +10,9 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 131524bc16656254e88da6c27c2a1c2c, type: 3}
-  m_Name: Alderaan_Minor_2
+  m_Name: Orion
   m_EditorClassIdentifier: Assembly-CSharp::GroundMap
-  planetName: Alderaan Minor 2
+  planetName: Orion
   archetype: 0
   palette:
     soilLow: {r: 0.15670963, g: 0.36162052, b: 0.12962353, a: 1}

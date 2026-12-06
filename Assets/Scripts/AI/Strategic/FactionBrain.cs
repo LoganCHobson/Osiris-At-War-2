@@ -320,6 +320,7 @@ public partial class FactionBrain
 
     private void RecordComposition(GalacticFleet fleet)
     {
+        RememberComposition(fleet);
         foreach (Ship ship in fleet.ships)
         {
             if (ship == null) continue;
@@ -374,6 +375,7 @@ public partial class FactionBrain
     private void ComputeThreat()
     {
         float totalThreat = 0f;
+        Planet staging = global::Rivals.FavouriteStaging(faction);
 
         foreach (Planet border in borderPlanets)
         {
@@ -392,6 +394,7 @@ public partial class FactionBrain
                 power += EstimatedFleetPower(neighbor, out Faction source) * ThreatWeight(source);
             }
 
+            if (staging != null && (planet == staging || planet.connections.Contains(staging))) power = power * 1.35f + 200f;
             threat[planet] = power;
             totalThreat += EstimatedFleetPower(planet);
         }
@@ -421,6 +424,7 @@ public partial class FactionBrain
             {
                 enemyComposition[role] *= intelDecay;
             }
+            DecayMemory(intelDecay);
 
             foreach (KeyValuePair<Faction, float> entry in borderPresence)
             {
@@ -491,6 +495,7 @@ public partial class FactionBrain
 
     public void OnBattleResolved(BattleReport report)
     {
+        NoteAttack(report);
         if (report.defender == faction)
         {
             AddGrievance(report.attacker, report.defenderLosses + BattleInsult);

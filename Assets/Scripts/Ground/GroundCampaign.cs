@@ -161,6 +161,7 @@ public static class GroundCampaign
 
     public static void Tick(float deltaTime)
     {
+        Minefields.Tick(deltaTime);
         foreach (Planet planet in Planet.All.ToArray())
         {
             if (planet == null || planet.Sectors.Count == 0) continue;
@@ -221,7 +222,9 @@ public static class GroundCampaign
             {
                 float suppression = 1f / (1f + sector.Power / 200f);
                 float rate = UnrestRate * sector.avanti * suppression * (IsCity(sector) ? CityUnrest : 1f) * (sector.deporting ? DeportUnrest : 1f);
+                float before = sector.unrest;
                 sector.unrest += rate * deltaTime;
+                if (before < SabotageAt && sector.unrest >= SabotageAt) Sabotage(planet, sector, suppression);
                 if (sector.unrest >= 1f) Rise(planet, sector);
 
                 if (sector.deporting && sector.owner != null)
@@ -271,6 +274,25 @@ public static class GroundCampaign
         {
             settledAnnounced.Remove(planet.planetName);
         }
+    }
+
+    public const float SabotageAt = 0.5f;
+    public const float SabotageChance = 0.35f;
+
+    private static void Sabotage(Planet planet, Sector sector, float suppression)
+    {
+        List<int> targets = Enumerable.Range(0, sector.slots.Count).Where(i => GroundBuildings.Working(sector, i)).ToList();
+        if (targets.Count == 0) return;
+        float chance = (SabotageChance + 0.5f * sector.avanti) * suppression;
+        if (UnityEngine.Random.value >= chance)
+        {
+            if (Strength.IsPlayer(sector.owner)) Toast.Show($"Our patrols foiled an Avanti sabotage plot in the {sector.name} on {planet.planetName}.");
+            return;
+        }
+        int slot = targets[UnityEngine.Random.Range(0, targets.Count)];
+        string building = GroundBuildings.Name(sector.slots[slot].kind);
+        sector.SetRuined(slot, true);
+        if (Strength.IsPlayer(sector.owner)) Toast.Show($"Avanti saboteurs wrecked the {building} in the {sector.name} on {planet.planetName}.");
     }
 
     private static void Rise(Planet planet, Sector sector)
@@ -482,6 +504,65 @@ public static class GroundCampaign
             FactionBrain.TeacherBombard(planet, faction, sector);
             bombarding[Key(planet, sector)] = faction;
         }
+    }
+
+    public const float RevoltPerRescue = 0.4f;
+    public const int RecruitsPerCaptive = 4;
+
+    public static void Liberate(Planet planet, Sector freedFrom, Faction liberator, float freed)
+    {
+        if (planet == null || liberator == null) return;
+        RegimentType recruit = GroundRoster.Trainable(liberator).Where(t => t.role == GroundRole.Infantry && !t.commander).OrderBy(t => t.cost).FirstOrDefault();
+        Sector held = planet.Sectors.Where(s => s.owner == liberator).OrderByDescending(s => s.troops.Count).FirstOrDefault();
+        int recruits = Mathf.Clamp(Mathf.RoundToInt(freed * RecruitsPerCaptive), 0, 3);
+        if (recruit != null && held != null)
+        {
+            for (int i = 0; i < recruits; i++)
+            {
+                ArmyEntry army = ArmyEntry.New(recruit, 0.6f);
+                army.armyName = $"Freedmen {army.armyName}";
+                held.troops.Add(army);
+            }
+            if (recruits > 0 && Strength.IsPlayer(liberator)) Toast.Show($"{recruits} regiment{(recruits == 1 ? "" : "s")} of freed slaves took up arms on {planet.planetName}.");
+        }
+
+        foreach (Sector sector in planet.Sectors)
+        {
+            if (sector == freedFrom || sector.owner == null || IsHuman(sector.owner) || sector.captives <= 0.05f) continue;
+            sector.revolt += RevoltPerRescue;
+            if (sector.revolt >= 1f) SlaveRevolt(planet, sector, liberator);
+            else if (Strength.IsPlayer(liberator)) Toast.Show($"Word of the breakout spreads through the camps in the {sector.name} ({sector.revolt * 100f:0}% to revolt).");
+        }
+    }
+
+    private static void SlaveRevolt(Planet planet, Sector sector, Faction liberator)
+    {
+        sector.revolt = 0f;
+        RegimentType rebels = GroundRoster.Civilians ?? GroundRoster.Partisans;
+        float rising = 0.5f + 0.5f * sector.captives;
+        float insurgents = rebels != null ? rebels.power * rising * (2 + Mathf.RoundToInt(sector.captives * 4f)) : 0f;
+        float holders = sector.Power * UnityEngine.Random.Range(0.7f, 1.3f);
+        Faction owner = sector.owner;
+        if (holders >= insurgents)
+        {
+            float killed = Mathf.Min(sector.captives, 0.3f);
+            sector.captives -= killed;
+            foreach (ArmyEntry army in sector.troops) army.strength = Mathf.Max(ArmyEntry.DestroyedBelow, army.strength - 0.2f);
+            if (Strength.IsPlayer(liberator)) Toast.Show($"The slaves of the {sector.name} on {planet.planetName} rose and were cut down.");
+            return;
+        }
+
+        sector.troops.Clear();
+        sector.deporting = false;
+        bool liberatorHere = GroundWar.HoldsAnySector(planet, liberator) || GroundWar.HoldsOrbit(planet, liberator);
+        sector.owner = liberatorHere && !sector.capital ? liberator : null;
+        int cells = 1 + Mathf.FloorToInt(sector.captives * 2f);
+        for (int i = 0; i < cells && rebels != null; i++) sector.troops.Add(ArmyEntry.New(rebels, rising));
+        sector.humans = Mathf.Clamp01(sector.humans + sector.captives);
+        sector.captives = 0f;
+        OnSectorTaken(planet, sector, owner, sector.owner);
+        if (Strength.IsPlayer(liberator)) Toast.Show($"Slave revolt! The {sector.name} on {planet.planetName} has thrown off its Avanti masters.");
+        else if (Strength.IsPlayer(owner)) Toast.Show($"The slaves of the {sector.name} on {planet.planetName} have revolted.");
     }
 
     public static void Rescued(Faction faction, float amount)

@@ -1,0 +1,13 @@
+{
+  "id": "campaign_start",
+  "title": "THE CROSSING",
+  "caption": "Placeholder card. The Avanti have never submitted, and humanity will not kneel. The war for the stars begins.",
+  "duration": 12,
+  "voice": "Story/campaign_start/voice",
+  "motes": 22,
+  "layers": [
+    { "image": "Story/campaign_start/back", "color": "#070A14", "from": { "x": 0, "y": 0 }, "to": { "x": -30, "y": 8 }, "zoomFrom": 1.04, "zoomTo": 1.1 },
+    { "image": "Story/campaign_start/mid", "color": "#16203A80", "from": { "x": 20, "y": -10 }, "to": { "x": -60, "y": 4 }, "zoomFrom": 1.08, "zoomTo": 1.18 },
+    { "image": "Story/campaign_start/front", "color": "#00000000", "from": { "x": 40, "y": -20 }, "to": { "x": -110, "y": 0 }, "zoomFrom": 1.12, "zoomTo": 1.26 }
+  ]
+}

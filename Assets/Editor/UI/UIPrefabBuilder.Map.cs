@@ -11,7 +11,109 @@ public static partial class UIPrefabBuilder
         BuildFleetPanel();
         TextRowView textRow = BuildTextRow("TextRow", 26f, true);
         BuildProductionWindow(textRow);
+        BuildArmyWindow();
         BuildDefensePlanner(textRow);
+        BuildStoryCard();
+        BuildThinkingOverlay();
+    }
+
+    private static void BuildThinkingOverlay()
+    {
+        GameObject host = new GameObject("ThinkingOverlay");
+        ThinkingOverlay overlay = host.AddComponent<ThinkingOverlay>();
+        GameObject canvas = UIBuild.Canvas("ThinkingCanvas", 88);
+        canvas.transform.SetParent(host.transform, false);
+
+        RectTransform panel = UIBuild.Rect("Panel", canvas.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -130f), new Vector2(520f, 760f));
+        UIBuild.Image(panel, new Color(0.03f, 0.05f, 0.09f, 0.86f));
+        overlay.panel = panel.gameObject;
+
+        RectTransform head = UIBuild.Rect("Header", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(-28f, 34f));
+        overlay.header = UIBuild.Text(head, "GRAND ADMIRAL", 18f, UIKit.Accent, TextAlignmentOptions.MidlineLeft);
+        overlay.header.richText = true;
+        overlay.header.characterSpacing = 4f;
+
+        RectTransform text = UIBuild.Rect("Body", panel, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(-28f, -64f));
+        overlay.body = UIBuild.Text(text, "", 13f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+        overlay.body.richText = true;
+        overlay.body.textWrappingMode = TextWrappingModes.NoWrap;
+        overlay.body.overflowMode = TextOverflowModes.Truncate;
+
+        RectTransform hint = UIBuild.Rect("Hint", panel, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(-28f, 22f));
+        UIBuild.Text(hint, "F6 cycles factions, then hides", 12f, UIKit.TextColor, TextAlignmentOptions.MidlineRight);
+
+        GameObject arrows = new GameObject("Arrows");
+        arrows.transform.SetParent(host.transform, false);
+        GameObject arrowObject = new GameObject("Arrow");
+        arrowObject.transform.SetParent(arrows.transform, false);
+        LineRenderer arrow = arrowObject.AddComponent<LineRenderer>();
+        arrow.sharedMaterial = MapSpriteMaterial();
+        arrow.widthMultiplier = 0.18f;
+        arrow.positionCount = 3;
+        arrow.sortingOrder = 95;
+        arrow.numCapVertices = 2;
+        arrow.widthCurve = new AnimationCurve(new Keyframe(0f, 0.6f), new Keyframe(0.85f, 1f), new Keyframe(1f, 0.1f));
+        arrow.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        arrow.receiveShadows = false;
+        overlay.arrowTemplate = arrow;
+
+        overlay.panel.SetActive(false);
+        UIBuild.Save(host, "ThinkingOverlay");
+    }
+
+    private static void BuildStoryCard()
+    {
+        GameObject host = new GameObject("StoryCard");
+        StoryCard card = host.AddComponent<StoryCard>();
+        card.voice = host.AddComponent<AudioSource>();
+        card.voice.playOnAwake = false;
+        card.voice.spatialBlend = 0f;
+        card.voice.ignoreListenerVolume = true;
+
+        GameObject canvas = UIBuild.Canvas("StoryCanvas", 990);
+        canvas.transform.SetParent(host.transform, false);
+        card.root = canvas;
+        card.group = canvas.AddComponent<CanvasGroup>();
+
+        RectTransform stage = UIBuild.Fill("Stage", canvas.transform);
+        UIBuild.Image(stage, Color.black, true);
+        stage.gameObject.AddComponent<RectMask2D>();
+
+        string[] names = { "Background", "Midground", "Foreground" };
+        card.layers = new RawImage[names.Length];
+        for (int i = 0; i < names.Length; i++)
+        {
+            RectTransform layer = UIBuild.Rect(names[i], stage, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(2112f, 1188f));
+            card.layers[i] = layer.gameObject.AddComponent<RawImage>();
+            card.layers[i].raycastTarget = false;
+        }
+
+        RectTransform moteLayer = UIBuild.Fill("Motes", stage);
+        card.motes = new Image[32];
+        for (int i = 0; i < card.motes.Length; i++)
+        {
+            float size = 3f + (i % 4) * 1.5f;
+            RectTransform mote = UIBuild.Rect($"Mote{i}", moteLayer, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+            card.motes[i] = UIBuild.Image(mote, new Color(1f, 0.86f, 0.6f, 0.4f));
+        }
+
+        RectTransform vignette = UIBuild.Rect("Band", stage, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 330f));
+        UIBuild.Image(vignette, new Color(0f, 0f, 0f, 0.62f));
+
+        RectTransform titleArea = UIBuild.Rect("Title", stage, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 210f), new Vector2(-240f, 90f));
+        card.title = UIBuild.Text(titleArea, "", 58f, UIKit.Accent, TextAlignmentOptions.BottomLeft);
+        card.title.characterSpacing = 18f;
+        card.title.fontStyle = FontStyles.Bold;
+
+        RectTransform captionArea = UIBuild.Rect("Caption", stage, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(-240f, 130f));
+        card.caption = UIBuild.Text(captionArea, "", 26f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+        card.caption.textWrappingMode = TextWrappingModes.Normal;
+
+        RectTransform hint = UIBuild.Rect("SkipHint", stage, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-40f, 24f), new Vector2(420f, 30f));
+        card.skipHint = UIBuild.Text(hint, "Click or Esc to continue", 16f, UIKit.TextColor, TextAlignmentOptions.BottomRight);
+
+        canvas.SetActive(false);
+        UIBuild.Save(host, "StoryCard");
     }
 
     private static void Place(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
@@ -231,6 +333,65 @@ public static partial class UIPrefabBuilder
         text.richText = true;
         ((RectTransform)text.transform.parent).GetComponent<LayoutElement>().preferredHeight = height;
         return text;
+    }
+
+    private static void BuildArmyWindow()
+    {
+        GameObject host = new GameObject("ArmyWindow");
+        GameObject canvas = UIBuild.Canvas("ArmyCanvas", 80);
+        canvas.transform.SetParent(host.transform, false);
+        ArmyWindow window = host.AddComponent<ArmyWindow>();
+
+        window.hudButton = UIBuild.Pill(canvas.transform, "ARMIES  [O]", 16f, new Vector2(220f, 44f));
+        UIBuild.Anchor((RectTransform)window.hudButton.transform, Vector2.one, new Vector2(-16f, -68f));
+        window.hudButton.background.color = UIKit.PanelColor;
+
+        RectTransform shade = UIBuild.Fill("Shade", canvas.transform);
+        UIBuild.Image(shade, new Color(0f, 0f, 0f, 0.45f), true);
+        window.window = shade;
+
+        RectTransform panel = UIBuild.Rect("Armies", shade, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1260f, 720f));
+        UIBuild.Image(panel, UIKit.PanelColor, true);
+        RectTransform rule = UIBuild.Rect("Rule", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 2f));
+        UIBuild.Image(rule, UIKit.Accent);
+
+        TMP_Text title = UIBuild.Text(panel, "ARMY PRODUCTION", 28f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
+        title.characterSpacing = 10f;
+        title.rectTransform.offsetMin = new Vector2(28f, 0f);
+        title.rectTransform.offsetMax = new Vector2(0f, -18f);
+
+        window.closeButton = UIBuild.Pill(panel, "CLOSE  [ESC]", 15f, new Vector2(150f, 38f));
+        UIBuild.Anchor((RectTransform)window.closeButton.transform, Vector2.one, new Vector2(-20f, -16f));
+
+        RectTransform left = UIBuild.Column(panel, 28f, 270f, 76f, 24f, 8f);
+        UIBuild.Heading(left, "ARMY DESIGNS");
+        window.designList = UIBuild.ScrollList(UIBuild.Flexible(left, 200f), 6f);
+        window.newDesignButton = UIBuild.Pill(left, "NEW DESIGN", 15f, new Vector2(0f, 40f));
+        window.deleteDesignButton = UIBuild.Pill(left, "DELETE DESIGN", 15f, new Vector2(0f, 40f));
+
+        RectTransform centre = UIBuild.Column(panel, 322f, 470f, 76f, 24f, 8f);
+        UIBuild.Heading(centre, "DESIGNER");
+        window.nameField = UIBuild.InputField(centre, "Army name", 42f);
+        window.regimentList = UIBuild.ScrollList(UIBuild.Flexible(centre, 260f), 4f);
+        window.totals = Note(centre, 15f, UIKit.MutedColor, 26f);
+        window.saveDesignButton = UIBuild.Pill(centre, "SAVE DESIGN", 15f, new Vector2(0f, 40f));
+
+        RectTransform right = UIBuild.Column(panel, 816f, 416f, 76f, 24f, 8f);
+        UIBuild.Heading(right, "ORDER");
+        window.destinationButton = UIBuild.Pill(right, "DELIVER TO", 15f, new Vector2(0f, 48f));
+        window.worldCycler = UIBuild.CyclerRow(right, "TRAIN AT", 48f);
+        window.orderButton = UIBuild.Pill(right, "ORDER ARMY", 17f, new Vector2(0f, 48f));
+        window.orderResult = Note(right, 14f, UIKit.TextColor, 40f);
+        window.orderResult.textWrappingMode = TextWrappingModes.Normal;
+
+        UIBuild.Heading(right, "TRAINING WORLDS");
+        window.worldList = UIBuild.ScrollList(UIBuild.Flexible(right, 220f), 4f);
+
+        window.designRowPrefab = BuildListButton("ArmyDesignRow", 17f, 40f);
+        window.regimentRowPrefab = BuildProductionShipRow();
+        window.worldRowPrefab = BuildTextRow("TrainingWorldRow", 58f, true);
+        shade.gameObject.SetActive(false);
+        UIBuild.Save(host, "ArmyWindow");
     }
 
     private static void BuildProductionWindow(TextRowView textRow)

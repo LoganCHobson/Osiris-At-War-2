@@ -13,6 +13,17 @@ public class Faction : ScriptableObject
     [Header("Ships")]
     public List<Ship> roster = new List<Ship>();
     [Min(0.01f)] public float buildTimeMultiplier = 1f;
+
+    public IEnumerable<Ship> Buildable
+    {
+        get
+        {
+            foreach (Ship ship in roster)
+            {
+                if (ship != null && Eras.Unlocked(ship)) yield return ship;
+            }
+        }
+    }
     public GameObject projectilePrefab;
     public Material shipMaterial;
 

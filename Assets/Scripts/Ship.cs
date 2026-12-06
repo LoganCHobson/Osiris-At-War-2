@@ -18,6 +18,7 @@ public class Ship : MonoBehaviour
     public float combatPower = 100f;
     [Min(0)] public int populationCost = 2;
     public FleetRole fleetRole = FleetRole.Line;
+    [Min(0)] public int eraFrom;
 
     // Only capital ships can lead a fleet - the lead is the ship that opens an attack on its own.
     public bool CanLead => fleetRole == FleetRole.Line || fleetRole == FleetRole.Screen || fleetRole == FleetRole.Carrier;

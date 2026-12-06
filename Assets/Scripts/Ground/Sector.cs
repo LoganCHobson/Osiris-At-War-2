@@ -16,6 +16,7 @@ public class Sector
     public float humans;
     public float captives;
     public float unrest;
+    public float revolt;
     public float siegeTime;
     public float deportProgress;
     public bool deporting;
@@ -71,7 +72,7 @@ public class Sector
     public Sector Copy() => new Sector
     {
         index = index, name = name, capital = capital, owner = owner, troops = ArmyEntry.Copy(troops), slots = slots.Select(b => b.Copy()).ToList(),
-        ruinedMask = ruinedMask, repairTimer = repairTimer, avanti = avanti, humans = humans, captives = captives, unrest = unrest, siegeTime = siegeTime,
+        ruinedMask = ruinedMask, repairTimer = repairTimer, avanti = avanti, humans = humans, captives = captives, unrest = unrest, revolt = revolt, siegeTime = siegeTime,
         deportProgress = deportProgress, deporting = deporting, captiveHero = captiveHero, peopled = peopled, bombardment = bombardment
     };
 
@@ -107,4 +108,5 @@ public class RegimentOrder
     public float remainingTime;
     public string hero;
     public int region = -1;
+    public string deliverTo;
 }

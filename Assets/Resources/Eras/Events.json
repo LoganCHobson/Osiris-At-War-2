@@ -1,0 +1,35 @@
+{
+  "events": [
+    {
+      "id": "orion_lost_bounty",
+      "minEra": 0,
+      "maxEra": -1,
+      "trigger": { "kind": "PlanetCaptured", "planet": "Orion", "faction": "any" },
+      "effects": [
+        { "kind": "Credits", "faction": "", "credits": 3000, "message": "Orion has changed hands - its stargate treasury is seized." }
+      ]
+    },
+    {
+      "id": "kesh_choir_reinforced",
+      "minEra": 0,
+      "maxEra": 1,
+      "trigger": { "kind": "HeroFell", "hero": "mother_usk" },
+      "effects": [
+        { "kind": "Fleet", "faction": "Kesh Dominion", "ships": [ "Avanti_FighterSquadron", "Avanti_FighterSquadron", "Avanti_Corvette" ], "message": "" }
+      ]
+    },
+    {
+      "id": "warlords_return",
+      "minEra": 2,
+      "maxEra": -1,
+      "trigger": { "kind": "EraReached", "era": 2 },
+      "effects": [
+        { "kind": "Fleet", "faction": "Avanti Empire", "ships": [ "Avanti_Cruiser", "Avanti_Destroyer", "Avanti_Destroyer" ] },
+        { "kind": "Fleet", "faction": "Severed Hand", "ships": [ "Avanti_Cruiser", "Avanti_Destroyer" ] },
+        { "kind": "Fleet", "faction": "Kesh Dominion", "ships": [ "Avanti_Carrier", "Avanti_Corvette" ] },
+        { "kind": "Fleet", "faction": "Thessary Concord", "ships": [ "Avanti_Cruiser", "Avanti_Corvette" ] },
+        { "kind": "Fleet", "faction": "Ashcrown Legion", "ships": [ "Avanti_Capital" ] }
+      ]
+    }
+  ]
+}

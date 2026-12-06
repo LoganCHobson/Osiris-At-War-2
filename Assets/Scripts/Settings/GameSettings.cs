@@ -15,6 +15,7 @@ public static class GameSettings
     public static float MasterVolume = 1f;
     public static float MusicVolume = 0.7f;
     public static float EffectsVolume = 1f;
+    public static float VoiceVolume = 1f;
 
     public static WindowModeSetting WindowMode = WindowModeSetting.BorderlessFullscreen;
     public static int ResolutionWidth;
@@ -58,6 +59,7 @@ public static class GameSettings
         MasterVolume = PlayerPrefs.GetFloat(Prefix + "masterVolume", 1f);
         MusicVolume = PlayerPrefs.GetFloat(Prefix + "musicVolume", 0.7f);
         EffectsVolume = PlayerPrefs.GetFloat(Prefix + "effectsVolume", 1f);
+        VoiceVolume = PlayerPrefs.GetFloat(Prefix + "voiceVolume", 1f);
 
         WindowMode = (WindowModeSetting)PlayerPrefs.GetInt(Prefix + "windowMode", (int)WindowModeSetting.BorderlessFullscreen);
         ResolutionWidth = PlayerPrefs.GetInt(Prefix + "resolutionWidth", 0);
@@ -83,6 +85,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(Prefix + "masterVolume", MasterVolume);
         PlayerPrefs.SetFloat(Prefix + "musicVolume", MusicVolume);
         PlayerPrefs.SetFloat(Prefix + "effectsVolume", EffectsVolume);
+        PlayerPrefs.SetFloat(Prefix + "voiceVolume", VoiceVolume);
 
         PlayerPrefs.SetInt(Prefix + "windowMode", (int)WindowMode);
         PlayerPrefs.SetInt(Prefix + "resolutionWidth", ResolutionWidth);
@@ -140,6 +143,7 @@ public static class GameSettings
     }
 
     public static float MusicOutput => Mathf.Clamp01(MasterVolume * MusicVolume);
+    public static float VoiceOutput => Mathf.Clamp01(MasterVolume * VoiceVolume);
 
     // Distinct resolutions the display supports, largest first.
     public static List<Vector2Int> AvailableResolutions()

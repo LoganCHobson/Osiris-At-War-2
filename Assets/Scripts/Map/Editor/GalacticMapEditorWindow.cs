@@ -304,6 +304,9 @@ public class GalacticMapEditorWindow : EditorWindow
         GUILayout.Label("Yard", EditorStyles.miniBoldLabel, GUILayout.Width(32));
         GUILayout.Label("Stn", EditorStyles.miniBoldLabel, GUILayout.Width(32));
         GUILayout.Label("Gnd", EditorStyles.miniBoldLabel, GUILayout.Width(32));
+        GUILayout.Label("Garr", EditorStyles.miniBoldLabel, GUILayout.Width(36));
+        GUILayout.Label("Mines", EditorStyles.miniBoldLabel, GUILayout.Width(36));
+        GUILayout.Label("Special", EditorStyles.miniBoldLabel, GUILayout.Width(100));
         GUILayout.Label("Lanes", EditorStyles.miniBoldLabel, GUILayout.Width(40));
         EditorGUILayout.EndHorizontal();
 
@@ -335,6 +338,9 @@ public class GalacticMapEditorWindow : EditorWindow
             bool newYard = EditorGUILayout.Toggle(planet.hasCapitalShipyard, GUILayout.Width(32));
             bool newStation = EditorGUILayout.Toggle(planet.hasBattleStation, GUILayout.Width(32));
             bool newGround = EditorGUILayout.Toggle(planet.hasGroundBattles, GUILayout.Width(32));
+            int newGarrison = Mathf.Clamp(EditorGUILayout.IntField(planet.startingGarrison, GUILayout.Width(36)), 0, Planet.MaxStartingGarrison);
+            int newMines = Mathf.Clamp(EditorGUILayout.IntField(planet.minefieldLevel, GUILayout.Width(36)), 0, Planet.MaxMinefield);
+            PlanetSpecial newSpecial = (PlanetSpecial)EditorGUILayout.EnumPopup(planet.special, GUILayout.Width(100));
             GUILayout.Label(planet.connections.Count(c => c != null).ToString(), GUILayout.Width(40));
 
             EditorGUILayout.EndHorizontal();
@@ -345,7 +351,8 @@ public class GalacticMapEditorWindow : EditorWindow
             }
 
             if (newOwner != planet.owner || newSite != planet.canBuildCapitalShipyard || newTax != planet.hasTaxOffice
-                || newYard != planet.hasCapitalShipyard || newStation != planet.hasBattleStation || newGround != planet.hasGroundBattles)
+                || newYard != planet.hasCapitalShipyard || newStation != planet.hasBattleStation || newGround != planet.hasGroundBattles
+                || newGarrison != planet.startingGarrison || newMines != planet.minefieldLevel || newSpecial != planet.special)
             {
                 Undo.RecordObject(planet, "Edit System");
                 planet.canBuildCapitalShipyard = newSite || (newYard && !planet.hasCapitalShipyard);
@@ -353,6 +360,9 @@ public class GalacticMapEditorWindow : EditorWindow
                 planet.hasCapitalShipyard = newYard && planet.canBuildCapitalShipyard;
                 planet.hasBattleStation = newStation;
                 planet.hasGroundBattles = newGround;
+                planet.startingGarrison = newGarrison;
+                planet.minefieldLevel = newMines;
+                planet.special = newSpecial;
                 planet.SetOwnership(newOwner);
                 MarkDirty(planet);
             }

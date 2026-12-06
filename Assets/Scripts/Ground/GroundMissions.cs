@@ -294,6 +294,7 @@ public static class GroundMissions
                 float freed = target.captives;
                 target.captives = 0f;
                 GroundCampaign.Rescued(attacker, freed);
+                GroundCampaign.Liberate(planet, target, attacker, freed);
             }
             if (report.attackerWon && mission == GroundMission.RescueCommander) GroundHeroes.Free(planet, target, attacker);
         }

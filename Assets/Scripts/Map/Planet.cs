@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum PlanetSpecial { None, RichWorld, ForgeWorld, FortressWorld, ShipyardNexus, Relay }
+
 public class Planet : MonoBehaviour
 {
     public const int FleetSlotCount = 3;
@@ -29,6 +31,46 @@ public class Planet : MonoBehaviour
     public bool hasBattleStation;
     [Tooltip("Ground battles are fought here. Gas giants never have them; without them, winning orbit takes the planet.")]
     public bool hasGroundBattles = true;
+    public const int MaxStartingGarrison = 6;
+    [Min(0)] public int startingGarrison;
+    public PlanetSpecial special;
+    public const int MaxMinefield = 3;
+    public const int MinefieldCost = 600;
+    [Range(0, MaxMinefield)] public int minefieldLevel;
+
+    public const string StargateWorld = "Orion";
+    public const float StargateDowntime = 600f;
+    public const int StargateIncome = 150;
+    public const int RichWorldIncome = 100;
+    public const float ForgeBuildSpeed = 1.3f;
+    public const float FortressDefenseBonus = 0.25f;
+    public const float NexusConstructionSpeed = 2f;
+    [System.NonSerialized] public float stargateDownUntil = float.NegativeInfinity;
+
+    public bool HasStargate => planetName == StargateWorld;
+    public bool StargateActive => HasStargate && Eras.Now >= stargateDownUntil;
+    public void DisableStargate() => stargateDownUntil = Eras.Now + StargateDowntime;
+    public int Income => BaseIncome + (hasTaxOffice ? TaxOfficeIncome : 0) + (special == PlanetSpecial.RichWorld ? RichWorldIncome : 0) + (HasStargate ? StargateIncome : 0);
+
+    public static string SpecialName(PlanetSpecial special) => special switch
+    {
+        PlanetSpecial.RichWorld => "Rich World",
+        PlanetSpecial.ForgeWorld => "Forge World",
+        PlanetSpecial.FortressWorld => "Fortress World",
+        PlanetSpecial.ShipyardNexus => "Shipyard Nexus",
+        PlanetSpecial.Relay => "Relay Station",
+        _ => ""
+    };
+
+    public static string SpecialEffect(PlanetSpecial special) => special switch
+    {
+        PlanetSpecial.RichWorld => $"+{RichWorldIncome} credits a cycle",
+        PlanetSpecial.ForgeWorld => $"Ships build {(ForgeBuildSpeed - 1f) * 100f:0}% faster",
+        PlanetSpecial.FortressWorld => $"+{FortressDefenseBonus * 100f:0}% ground defence",
+        PlanetSpecial.ShipyardNexus => "Yards build and upgrade twice as fast",
+        PlanetSpecial.Relay => "Sees two jumps out",
+        _ => ""
+    };
     public List<ShipBuildOrder> shipBuildQueue = new List<ShipBuildOrder>();
 
     public bool GroundBattlesEnabled => hasGroundBattles && Appearance.archetype != PlanetArchetype.GasGiant;
@@ -67,7 +109,7 @@ public class Planet : MonoBehaviour
     public void StartShipyard(int tier)
     {
         pendingYardTier = Mathf.Clamp(tier, 1, Shipyards.MaxTier);
-        constructionTotal = constructionRemaining = tier <= 1 ? ShipyardBuildTime : ShipyardUpgradeTime;
+        constructionTotal = constructionRemaining = (tier <= 1 ? ShipyardBuildTime : ShipyardUpgradeTime) / (special == PlanetSpecial.ShipyardNexus ? NexusConstructionSpeed : 1f);
     }
 
     public int ConstructionCost => pendingStation ? BattleStationCost
@@ -234,6 +276,7 @@ public class Planet : MonoBehaviour
         if (previousOwner == newOwner) return;
 
         shipBuildQueue.Clear();
+        minefieldLevel = 0;
         RefundConstruction(previousOwner);
         SetOwnership(newOwner);
         GroundWar.OnPlanetCaptured(this, newOwner);

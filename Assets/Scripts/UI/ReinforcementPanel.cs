@@ -17,13 +17,15 @@ public class ReinforcementPanel : MonoBehaviour
     public string expandedGlyph = "-";
     public string collapsedGlyph = "+";
 
+    private string Prefs => GetComponent<GroundReinforcementPanel>() != null ? "Ground" : "";
+
     private int shownCount = -1;
     private bool collapsed;
 
     private void Start()
     {
-        collapsed = PlayerPrefs.GetInt(CollapsedKey, 0) == 1;
-        SetWidth(PlayerPrefs.GetFloat(WidthKey, window.sizeDelta.x));
+        collapsed = PlayerPrefs.GetInt(Prefs + CollapsedKey, 0) == 1;
+        SetWidth(PlayerPrefs.GetFloat(Prefs + WidthKey, window.sizeDelta.x));
         ApplyCollapsed();
         Refresh();
     }
@@ -62,7 +64,7 @@ public class ReinforcementPanel : MonoBehaviour
     public void ToggleCollapsed()
     {
         collapsed = !collapsed;
-        PlayerPrefs.SetInt(CollapsedKey, collapsed ? 1 : 0);
+        PlayerPrefs.SetInt(Prefs + CollapsedKey, collapsed ? 1 : 0);
         ApplyCollapsed();
     }
 
@@ -79,7 +81,7 @@ public class ReinforcementPanel : MonoBehaviour
 
     public void SaveSize()
     {
-        PlayerPrefs.SetFloat(WidthKey, window.sizeDelta.x);
+        PlayerPrefs.SetFloat(Prefs + WidthKey, window.sizeDelta.x);
     }
 
     private void SetWidth(float width)

@@ -172,6 +172,9 @@ public static class SaveSystem
         HeroRoster.Clear();
         HeroForces.Clear();
         Rivals.Clear();
+        Eras.Clear();
+        EraEvents.Clear();
+        HeroProgress.Clear();
         ShipNames.ResetForNewCampaign();
         Campaign.Clear();
     }
@@ -201,6 +204,9 @@ public static class SaveSystem
         HeroRoster.Restore(data.heroesJoined, data.heroesFallen);
         GroundHeroes.Restore(data.groundHeroesFallen);
         Rivals.Restore(data.rivals);
+        Eras.Restore(data.era);
+        EraEvents.Restore(data.eraEvents);
+        HeroProgress.Restore(data.heroProgress);
 
         state.planetSnapshots.Clear();
         foreach (PlanetSave planet in data.planets)
@@ -213,6 +219,7 @@ public static class SaveSystem
                 hasCapitalShipyard = planet.hasCapitalShipyard,
                 shipyardTier = planet.shipyardTier,
                 hasBattleStation = planet.hasBattleStation,
+                minefieldLevel = Mathf.Max(0, planet.minefieldLevel),
                 pendingStation = planet.pendingStation,
                 pendingYardTier = planet.pendingYardTier,
                 constructionRemaining = planet.constructionRemaining,
@@ -223,7 +230,7 @@ public static class SaveSystem
                     .ToList(),
                 sectors = planet.sectors != null && planet.sectors.Count > 0 ? planet.sectors.Select(LoadSector).ToList() : null,
                 regimentQueue = planet.regimentQueue != null
-                    ? planet.regimentQueue.Select(order => new RegimentOrder { type = GroundRoster.Find(order.type), remainingTime = order.remainingTime, hero = string.IsNullOrEmpty(order.hero) ? null : order.hero, region = order.region }).Where(order => order.type != null).ToList()
+                    ? planet.regimentQueue.Select(order => new RegimentOrder { type = GroundRoster.Find(order.type), remainingTime = order.remainingTime, hero = string.IsNullOrEmpty(order.hero) ? null : order.hero, region = order.region, deliverTo = string.IsNullOrEmpty(order.deliverTo) ? null : order.deliverTo }).Where(order => order.type != null).ToList()
                     : new List<RegimentOrder>()
             });
         }
@@ -345,6 +352,9 @@ public static class SaveSystem
             heroesFallen = HeroRoster.Capture().fallen,
             groundHeroesFallen = GroundHeroes.Fallen(),
             rivals = Rivals.Capture(),
+            era = Eras.Capture(),
+            eraEvents = EraEvents.Capture(),
+            heroProgress = HeroProgress.Capture(),
             galacticTime = AIDirector.Instance != null ? AIDirector.Instance.GalacticTime : 0f,
             taxTimer = EconomyManager.Instance != null ? EconomyManager.Instance.TaxTimer : 0f,
             playerCredits = state.GetCurrency(player)
@@ -361,6 +371,7 @@ public static class SaveSystem
                 hasCapitalShipyard = planet.hasCapitalShipyard,
                 shipyardTier = planet.shipyardTier,
                 hasBattleStation = planet.hasBattleStation,
+                minefieldLevel = planet.minefieldLevel,
                 pendingStation = planet.pendingStation,
                 pendingYardTier = planet.pendingYardTier,
                 constructionRemaining = planet.constructionRemaining,
@@ -372,7 +383,7 @@ public static class SaveSystem
                 sectors = planet.sectors != null ? planet.sectors.Select(SaveSector).ToList() : new List<SectorSave>(),
                 regimentQueue = planet.regimentQueue
                     .Where(order => order.type != null)
-                    .Select(order => new RegimentOrderSave { type = order.type.name, remainingTime = order.remainingTime, hero = order.hero ?? "", region = order.region })
+                    .Select(order => new RegimentOrderSave { type = order.type.name, remainingTime = order.remainingTime, hero = order.hero ?? "", region = order.region, deliverTo = order.deliverTo ?? "" })
                     .ToList()
             });
             if (planet.owner == player && player != null) data.playerPlanets++;
@@ -445,7 +456,7 @@ public static class SaveSystem
             slotKinds = sector.slots.Select(b => (int)b.kind).ToList(), slotProgress = sector.slots.Select(b => b.progress).ToList(),
             owner = SaveRegistry.Id(sector.owner), troops = SaveArmies(sector.troops),
             ruinedMask = sector.ruinedMask, repairTimer = sector.repairTimer,
-            avanti = sector.avanti, humans = sector.humans, captives = sector.captives, unrest = sector.unrest, siegeTime = sector.siegeTime,
+            avanti = sector.avanti, humans = sector.humans, captives = sector.captives, unrest = sector.unrest, revolt = sector.revolt, siegeTime = sector.siegeTime,
             deportProgress = sector.deportProgress, deporting = sector.deporting, captiveHero = sector.captiveHero,
             peopled = sector.peopled, bombardment = sector.bombardment
         };
@@ -474,6 +485,7 @@ public static class SaveSystem
         humans = saved.humans,
         captives = saved.captives,
         unrest = saved.unrest,
+        revolt = saved.revolt,
         siegeTime = saved.siegeTime,
         deportProgress = saved.deportProgress,
         deporting = saved.deporting,

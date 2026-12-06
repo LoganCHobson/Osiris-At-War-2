@@ -17,14 +17,14 @@ MonoBehaviour:
   role: 0
   cost: 0
   buildTime: 0
-  power: 50
+  power: 25
   populationCost: 0
   avanti: 1
   militia: 1
   modelPrefab: {fileID: 9047505350824241384, guid: 811c5f2bb0acb6443b937156459f4c19, type: 3}
   squadSize: 4
-  modelHealth: 70
-  damage: 5
+  modelHealth: 45
+  damage: 2.5
   fireInterval: 1
   range: 20
   speed: 4.8

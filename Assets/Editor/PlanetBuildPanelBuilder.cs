@@ -251,11 +251,12 @@ public static class PlanetBuildPanelBuilder
 
         panel.structuresHeading = Heading(column, "STRUCTURES", new Vector2(24f, -100f));
 
-        RectTransform list = RowList(column, "Structures");
+        RectTransform list = RowList(column, "Structures", 4);
         panel.structureList = list.gameObject;
         panel.taxOfficeRow = StructureRow(list, "Tax Office");
         panel.shipyardRow = StructureRow(list, "Capital Shipyard");
         panel.battleStationRow = StructureRow(list, "Battle Station");
+        panel.minefieldRow = StructureRow(list, "Minefield");
 
         RectTransform ground = RowList(column, "Ground");
         panel.groundList = ground.gameObject;
@@ -265,9 +266,9 @@ public static class PlanetBuildPanelBuilder
         ground.gameObject.SetActive(false);
     }
 
-    private static RectTransform RowList(RectTransform column, string name)
+    private static RectTransform RowList(RectTransform column, string name, int rows = 3)
     {
-        RectTransform list = UIBuild.Rect(name, column, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(-40f, 3 * 58f + 2 * 6f));
+        RectTransform list = UIBuild.Rect(name, column, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(-40f, rows * 58f + (rows - 1) * 6f));
         UIBuild.List(list, 6f);
         return list;
     }

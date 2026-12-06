@@ -14,6 +14,7 @@ public class GalacticState : MonoBehaviour
         public bool hasCapitalShipyard;
         public int shipyardTier;
         public bool hasBattleStation;
+        public int minefieldLevel;
         public bool pendingStation;
         public int pendingYardTier;
         public float constructionRemaining;
@@ -81,6 +82,7 @@ public class GalacticState : MonoBehaviour
                 hasCapitalShipyard = planet.hasCapitalShipyard,
                 shipyardTier = planet.ShipyardTier,
                 hasBattleStation = planet.hasBattleStation,
+                minefieldLevel = planet.minefieldLevel,
                 pendingStation = planet.pendingStation,
                 pendingYardTier = planet.pendingYardTier,
                 constructionRemaining = planet.constructionRemaining,
@@ -88,7 +90,7 @@ public class GalacticState : MonoBehaviour
                 lastHostileAt = planet.lastHostileAt,
                 shipBuildQueue = planet.shipBuildQueue.ConvertAll(o => new ShipBuildOrder { ship = o.ship, remainingTime = o.remainingTime, deliverTo = o.deliverTo }),
                 sectors = Sector.Copy(planet.Sectors),
-                regimentQueue = planet.regimentQueue.ConvertAll(o => new RegimentOrder { type = o.type, remainingTime = o.remainingTime, hero = o.hero, region = o.region })
+                regimentQueue = planet.regimentQueue.ConvertAll(o => new RegimentOrder { type = o.type, remainingTime = o.remainingTime, hero = o.hero, region = o.region, deliverTo = o.deliverTo })
             });
         }
 
@@ -129,6 +131,7 @@ public class GalacticState : MonoBehaviour
                 planet.hasCapitalShipyard = snapshot.hasCapitalShipyard;
                 planet.shipyardTier = snapshot.shipyardTier;
                 planet.hasBattleStation = snapshot.hasBattleStation;
+                planet.minefieldLevel = snapshot.minefieldLevel;
                 planet.pendingStation = snapshot.pendingStation;
                 planet.pendingYardTier = snapshot.pendingYardTier;
                 planet.constructionRemaining = snapshot.constructionRemaining;
@@ -136,7 +139,7 @@ public class GalacticState : MonoBehaviour
                 planet.lastHostileAt = snapshot.lastHostileAt;
                 planet.shipBuildQueue = snapshot.shipBuildQueue.ConvertAll(o => new ShipBuildOrder { ship = o.ship, remainingTime = o.remainingTime, deliverTo = o.deliverTo });
                 planet.Sectors = snapshot.sectors != null && snapshot.sectors.Count > 0 ? Sector.Copy(snapshot.sectors) : GroundWar.Generate(planet);
-                planet.regimentQueue = snapshot.regimentQueue != null ? snapshot.regimentQueue.ConvertAll(o => new RegimentOrder { type = o.type, remainingTime = o.remainingTime, hero = o.hero, region = o.region }) : new List<RegimentOrder>();
+                planet.regimentQueue = snapshot.regimentQueue != null ? snapshot.regimentQueue.ConvertAll(o => new RegimentOrder { type = o.type, remainingTime = o.remainingTime, hero = o.hero, region = o.region, deliverTo = o.deliverTo }) : new List<RegimentOrder>();
             }
         }
 

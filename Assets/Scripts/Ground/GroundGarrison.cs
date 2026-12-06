@@ -54,6 +54,16 @@ public class GroundGarrison : MonoBehaviour
         occupants.Clear();
     }
 
+    public static void Flush(int side, Vector3 at, float radius, float chance)
+    {
+        foreach (GroundGarrison garrison in All.ToArray())
+        {
+            if (garrison == null || garrison.IsVehicle || garrison.occupants.Count == 0 || garrison.Side == side) continue;
+            if (GroundBattleRules.FlatDistance(garrison.Position, at) > radius + garrison.enterRadius) continue;
+            if (Random.value < chance) garrison.EjectAll(GroundBattleRules.FlushDamage);
+        }
+    }
+
     public static GroundGarrison Nearest(Vector3 point, float within)
     {
         GroundGarrison best = null;

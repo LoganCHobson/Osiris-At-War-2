@@ -147,7 +147,8 @@ public class GalacticMapManager : MonoBehaviour
         bool attackerWon = context.defenderLost && !context.attackerLost;
 
         float destroyedDefenses = (context.defenderHasShipyard && !context.defenderShipyardSurvived ? Shipyards.Power(context.YardTier) : 0f)
-            + (context.defenderHasBattleStation && !context.defenderBattleStationSurvived ? Strength.BattleStationPower : 0f);
+            + (context.defenderHasBattleStation && !context.defenderBattleStationSurvived ? Strength.BattleStationPower : 0f)
+            + (context.defenderHasStargate && !context.defenderStargateSurvived ? Strength.StargatePower : 0f);
 
         GalacticEvents.RaiseBattleResolved(new BattleReport
         {
@@ -200,6 +201,9 @@ public class GalacticMapManager : MonoBehaviour
             {
                 destinationPlanet.hasBattleStation = false;
             }
+
+            if (context.defenderHasStargate && !context.defenderStargateSurvived) destinationPlanet.DisableStargate();
+            if (attackerWon && context.defenderMinefield > 0) destinationPlanet.minefieldLevel = Mathf.Max(0, destinationPlanet.minefieldLevel - 1);
         }
 
         context.Clear();

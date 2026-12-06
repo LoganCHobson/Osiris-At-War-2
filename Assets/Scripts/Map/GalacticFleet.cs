@@ -41,6 +41,8 @@ public class GalacticFleet : MonoBehaviour
     // A convoy on its way to a build order's destination (set when it leaves the yard, cleared on arrival).
     public string deliveringTo;
 
+    [System.NonSerialized] public string launchedFrom;
+
     public bool IsTraveling { get; private set; }
     public bool IsHolding => holdTimer > 0f;
     public bool AwaitingBattle { get; set; }
@@ -136,7 +138,7 @@ public class GalacticFleet : MonoBehaviour
 
     public bool IsPresentAt(Planet planet)
     {
-        return planet != null && currentPlanet == planet && (!IsTraveling || isStoppedOver);
+        return planet != null && currentPlanet == planet && (!IsTraveling || isStoppedOver || (!AwaitingBattle && Destination == planet && routeIndex >= route.Count - 1));
     }
 
     private float holdTimer;
@@ -269,6 +271,7 @@ public class GalacticFleet : MonoBehaviour
         }
 
         currentPlanet.ReleaseSlot(this);
+        launchedFrom = currentPlanet != null ? currentPlanet.planetName : null;
         route = path;
         routeIndex = 1; // route[0] is the planet we're departing from.
         finalSlot = planet.ClaimSlot(this, preferredSlot);
@@ -504,6 +507,13 @@ public class GalacticFleet : MonoBehaviour
         if (IsTraveling && route.Count > 0 && route[route.Count - 1] == planet) finalSlot = -1;
     }
 
+    public void FinishArrival(Planet planet)
+    {
+        AwaitingBattle = false;
+        if (planet == null || !IsTraveling || isStoppedOver || currentPlanet != planet) return;
+        ArriveAtWaypoint(planet, Destination == planet);
+    }
+
     private void DepartCurrentWaypoint()
     {
         currentPlanet.ReleaseSlot(this);
@@ -514,7 +524,7 @@ public class GalacticFleet : MonoBehaviour
 
     public bool HasBattleAt(Planet planet)
     {
-        bool planetIsDefended = planet.owner != faction && (planet.hasCapitalShipyard || planet.hasBattleStation);
+        bool planetIsDefended = planet.owner != faction && planet.owner != null && (planet.hasCapitalShipyard || planet.hasBattleStation || planet.StargateActive);
         return FindOpposingFleet(planet) != null || planetIsDefended;
     }
 

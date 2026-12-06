@@ -74,7 +74,7 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
     private int ruinedAtStart;
 
     private readonly float[] requisition = new float[2];
-    private readonly float[,] strikeReadyAt = new float[2, 3];
+    private readonly float[,] strikeReadyAt = new float[2, 4];
     private readonly int[] podsInFlight = new int[2];
     private readonly GroundAI[] ai = new GroundAI[2];
     private Transform cloudLayer;
@@ -594,6 +594,7 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
             if (spawned == null || !spawned.Destructible) return;
             spawned.index = index;
             if ((ruinedAtStart & (1 << index)) != 0) spawned.SetRuined();
+            else spawned.MakeGarrison();
         }
 
         List<ObjectiveStructure> standing = ObjectiveStructure.All.Where(o => o.Alive).ToList();
@@ -647,6 +648,8 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
             foreach (Transform child in bunker.GetComponentsInChildren<Transform>()) child.gameObject.layer = groundLayer;
             Tint(bunker);
             bunker.GetComponent<CoverProp>()?.Prime();
+            GroundGarrison hold = bunker.GetComponent<GroundGarrison>();
+            if (hold != null) hold.capacity = Mathf.Max(hold.capacity, GroundBattleRules.BunkerCapacity);
         }
     }
 
@@ -782,7 +785,9 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
     public bool StrikeAvailable(int side, GroundStrike strike)
     {
         if (side < 0 || side > 1) return false;
-        if (strike == GroundStrike.BombingRun) return HasOrbitalSupport(side) || (Context.airfield != null && Context.airfield[side]);
+        bool air = Context.airfield != null && Context.airfield[side];
+        if (strike == GroundStrike.Strafe) return air;
+        if (strike == GroundStrike.BombingRun) return HasOrbitalSupport(side) || air;
         return HasOrbitalSupport(side);
     }
 
@@ -808,7 +813,8 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
                 StartCoroutine(LaserBarrage(side, from, GroundBattleRules.OrbitalStrikeRadius, GroundBattleRules.OrbitalStrikeDelay, GroundBattleRules.OrbitalStrikeDuration, GroundBattleRules.OrbitalStrikeBolts, GroundBattleRules.OrbitalStrikeDamage * GroundBattleRules.OrbitalBoltShare, GroundBattleRules.OrbitalBoltRadius, 1f));
                 break;
             case GroundStrike.BombingRun:
-                StartCoroutine(BombingRun(side, from, to));
+            case GroundStrike.Strafe:
+                StartCoroutine(AirRun(side, strike, from, to));
                 break;
             case GroundStrike.Bombardment:
                 GroundFx.Instance?.Warning(from, GroundBattleRules.BombardmentRadius, GroundBattleRules.BombardmentDuration + 1.5f);
@@ -835,31 +841,47 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
         GroundFx.Instance?.DustCloud(at, radius);
     }
 
-    public static Vector3 BombingEnd(Vector3 from, Vector3 to)
+    public static Vector3 BombingEnd(Vector3 from, Vector3 to) => RunEnd(from, to, GroundBattleRules.BombingRunLength);
+
+    public static Vector3 RunEnd(Vector3 from, Vector3 to, float length)
     {
         Vector3 dir = to - from;
         dir.y = 0f;
         if (dir.sqrMagnitude < 1f) dir = Vector3.forward;
-        return from + dir.normalized * GroundBattleRules.BombingRunLength;
+        return from + dir.normalized * length;
     }
 
-    private IEnumerator BombingRun(int side, Vector3 from, Vector3 to)
+    private IEnumerator AirRun(int side, GroundStrike strike, Vector3 from, Vector3 to)
     {
-        Vector3 end = BombingEnd(from, to);
-        GroundFx.Instance?.WarningLine(from, end, GroundBattleRules.BombingRunWidth * 2f, GroundBattleRules.BombingRunDelay + GroundBattleRules.BombingRunDuration);
+        bool strafe = strike == GroundStrike.Strafe;
+        int hits = strafe ? GroundBattleRules.StrafeHits : GroundBattleRules.BombingRunBombs;
+        float width = strafe ? GroundBattleRules.StrafeWidth : GroundBattleRules.BombingRunWidth;
+        float damage = strafe ? GroundBattleRules.StrafeDamage : GroundBattleRules.BombingRunDamage;
+        float duration = strafe ? GroundBattleRules.StrafeDuration : GroundBattleRules.BombingRunDuration;
+        float chance = Context.antiAir != null ? Context.antiAir[side] : 0f;
+        int cut = Random.value < chance ? Random.Range(0, hits / 2 + 1) : hits;
+        Vector3 end = RunEnd(from, to, GroundBattleRules.RunLength(strike));
+        GroundFx.Instance?.WarningLine(from, end, width * 2f, GroundBattleRules.BombingRunDelay + duration);
         Faction owner = FactionOf(side);
         GroundFx.Instance?.BombingRun(from, end, GroundBattleRules.BombingRunDelay, owner != null && owner.IsAvanti);
         float fall = GroundBattleRules.BombingRunFall;
         yield return new WaitForSeconds(Mathf.Max(0f, GroundBattleRules.BombingRunDelay - fall));
-        float step = GroundBattleRules.BombingRunDuration / GroundBattleRules.BombingRunBombs;
+        float step = duration / hits;
         Vector3 forward = (end - from);
         forward.y = 0f;
         forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
-        for (int i = 0; i < GroundBattleRules.BombingRunBombs; i++)
+        for (int i = 0; i < hits && !Over; i++)
         {
-            Vector3 at = Vector3.Lerp(from, end, (i + 0.5f) / GroundBattleRules.BombingRunBombs);
+            if (i == cut)
+            {
+                if (side == PlayerSide) Toast.Show($"Enemy anti-air shot down our {GroundBattleRules.StrikeName(strike).ToLowerInvariant()}.");
+                else if (GroundBattleRules.Enemy(side) == PlayerSide) Toast.Show($"Our anti-air shot down the enemy {GroundBattleRules.StrikeName(strike).ToLowerInvariant()}.");
+                yield break;
+            }
+            Vector3 at = Vector3.Lerp(from, end, (i + 0.5f) / hits);
+            if (strafe) at += new Vector3(Random.Range(-1.5f, 1.5f), 0f, Random.Range(-1.5f, 1.5f));
             at.y = Region.Height(at.x, at.z);
-            Explode(side, at, GroundBattleRules.BombingRunWidth, GroundBattleRules.BombingRunDamage, GroundRole.Artillery, fall, null, GroundFx.Look.None);
+            Explode(side, at, width, damage, strafe ? GroundRole.Infantry : GroundRole.Artillery, fall, null, strafe ? GroundFx.Look.Blast : GroundFx.Look.None);
             yield return new WaitForSeconds(step);
         }
     }
@@ -888,6 +910,7 @@ public class GroundBattleManager : MonoBehaviour, IBattleBounds
             squad.Hit(damage * (1f - Mathf.Clamp01(distance / radius) * 0.6f), role, source, true);
         }
         CoverProp.DamageArea(at, radius, damage * 0.5f);
+        GroundGarrison.Flush(side, at, radius, role == GroundRole.Artillery ? GroundBattleRules.FlushChance : GroundBattleRules.FlushChance * 0.4f);
         if (side == GroundBattleRules.Attacker)
         {
             foreach (ObjectiveStructure structure in ObjectiveStructure.All.ToList())

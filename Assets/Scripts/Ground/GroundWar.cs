@@ -61,8 +61,6 @@ public static class GroundWar
     public const float MaxRetreatLoss = 0.9f;
     public const float RecoveryInterval = 10f;
     public const float RecoveryPerTick = 0.08f;
-    public const float MusterInterval = 30f;
-    public const float MusterStrength = 0.5f;
     public const float AIInterval = 5f;
     public const float AIAssaultCooldown = 15f;
     public const float AITrainInterval = 15f;
@@ -82,7 +80,6 @@ public static class GroundWar
     public static event Action<Planet, Faction> SiegeBegun;
 
     private static float recoveryTimer;
-    private static float musterTimer;
     private static float aiTimer;
     private static float aiTrainTimer;
     private static float aiBuildTimer;
@@ -108,7 +105,7 @@ public static class GroundWar
         SiegeBegun = null;
         Enabled = true;
         PromptPlayer = true;
-        recoveryTimer = musterTimer = aiTimer = aiTrainTimer = aiBuildTimer = clock = slowDelta = 0f;
+        recoveryTimer = aiTimer = aiTrainTimer = aiBuildTimer = clock = slowDelta = 0f;
         nextAssaultAt.Clear();
         lastAnnouncedAt.Clear();
     }
@@ -136,9 +133,11 @@ public static class GroundWar
         {
             sector.owner = planet.owner;
             GroundCampaign.Populate(planet, sector, planet.owner);
-            if (planet.owner == null || militia == null) continue;
-            int garrison = sector.capital ? 2 : 1;
-            for (int i = 0; i < garrison; i++) sector.troops.Add(ArmyEntry.New(militia));
+        }
+        if (planet.owner != null && militia != null)
+        {
+            for (int i = 0; i < Mathf.Min(planet.startingGarrison, Planet.MaxStartingGarrison); i++)
+                sectors[i % sectors.Count].troops.Add(ArmyEntry.New(militia));
         }
         return sectors;
     }
@@ -325,6 +324,7 @@ public static class GroundWar
         bool enemyBattery = battery && gunner != side;
         if (HoldsOrbit(planet, side) && !enemyBattery) modifier += OrbitalSupportBonus;
         if (defending && battery && gunner == side) modifier += BatteryDefenseBonus;
+        if (defending && planet.special == PlanetSpecial.FortressWorld) modifier += Planet.FortressDefenseBonus;
         if (side != null && !HoldsOrbit(planet, side) && (holding != null && holding.owner == side ? !GroundCampaign.Supplied(planet, holding) : !planet.Sectors.Any(s => s.owner == side && GroundCampaign.Supplied(planet, s)))) modifier -= GroundCampaign.UnsuppliedPenalty;
         return Mathf.Max(0.3f, modifier);
     }
@@ -716,13 +716,6 @@ public static class GroundWar
             Recover();
         }
 
-        musterTimer += deltaTime;
-        if (musterTimer >= MusterInterval)
-        {
-            musterTimer -= MusterInterval;
-            Muster();
-        }
-
         aiTimer += deltaTime;
         if (aiTimer >= AIInterval)
         {
@@ -759,6 +752,8 @@ public static class GroundWar
             GroundHeroDefinition hero = GroundHeroes.Find(order.hero);
             ArmyEntry army = hero != null ? GroundHeroes.Raise(hero) : ArmyEntry.New(order.type);
             if (army == null) continue;
+            if (!string.IsNullOrEmpty(order.deliverTo) && order.deliverTo != planet.planetName
+                && ProductionOrders.DeliverArmy(planet, army, order.deliverTo, planet.regimentQueue.Exists(o => o.deliverTo == order.deliverTo))) continue;
             site.troops.Add(army);
             if (Strength.IsPlayer(planet.owner)) Toast.Show($"{army.armyName} ready on {planet.planetName}.");
         }
@@ -777,18 +772,6 @@ public static class GroundWar
                 float rate = RecoveryPerTick * (munitions ? 2f : 1f);
                 foreach (ArmyEntry army in sector.troops) army.strength = Mathf.Min(1f, army.strength + rate);
             }
-        }
-    }
-
-    private static void Muster()
-    {
-        foreach (Planet planet in Planet.All)
-        {
-            if (planet.owner == null || !HoldsOrbit(planet, planet.owner)) continue;
-            RegimentType militia = GroundRoster.Militia(planet.owner);
-            if (militia == null) continue;
-            Sector empty = planet.Sectors.FirstOrDefault(s => s.owner == planet.owner && s.troops.Count == 0);
-            empty?.troops.Add(ArmyEntry.New(militia, MusterStrength));
         }
     }
 

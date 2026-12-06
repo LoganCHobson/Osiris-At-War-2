@@ -24,6 +24,7 @@ public class MusicManager : MonoBehaviour
     private List<MusicLibrary.Track> playlist;
     private MusicLibrary.Track lastTrack;
     private float fadeTime;
+    private float duck = 1f;
 
     private const float CombatHold = 6f;    // A shot within this long counts as fighting.
     private const float LullTime = 25f;     // This long without a shot and it's a lull again.
@@ -99,6 +100,7 @@ public class MusicManager : MonoBehaviour
     private void Update()
     {
         UpdateIntensity();
+        duck = Mathf.MoveTowards(duck, StoryCards.IsPlaying ? StoryCards.DuckLevel : 1f, Time.unscaledDeltaTime * 1.5f);
         float step = fadeTime > 0f ? Time.unscaledDeltaTime / fadeTime : 1f;
         for (int i = 0; i < sources.Length; i++)
         {
@@ -117,7 +119,7 @@ public class MusicManager : MonoBehaviour
 
             float target = i == active && playing[i] != null ? 1f : 0f;
             fades[i] = Mathf.MoveTowards(fades[i], target, step);
-            source.volume = fades[i] * GameSettings.MusicOutput * (playing[i] != null ? playing[i].volume : 1f);
+            source.volume = fades[i] * duck * GameSettings.MusicOutput * (playing[i] != null ? playing[i].volume : 1f);
 
             if ((i != active || playing[i] == null) && fades[i] <= 0f)
             {

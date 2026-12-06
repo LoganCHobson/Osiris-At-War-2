@@ -1,0 +1,148 @@
+{
+  "heroes": [
+    {
+      "id": "eric_von_wolfgang", "name": "Eric Von Wolfgang", "title": "Admiral",
+      "factionName": "Titans of Osiris", "shipClass": "Human_Battleship", "flagshipName": "UNS Chimera",
+      "biography": "The pride of the navy. A black-haired, bearded veteran of every major engagement since the Titans crossed into Osiris, Von Wolfgang drills his crews until they shoot straighter, fly faster and fight longer than anyone else's.",
+      "powerMultiplier": 1.5, "portraitTint": { "r": 0.35, "g": 0.75, "b": 1.0, "a": 1.0 },
+      "era": 0, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "Accuracy", "value": 0.15 }, { "buff": "Range", "value": 0.10 }, { "buff": "Speed", "value": 0.10 }, { "buff": "AbilityCooldown", "value": 0.20 } ]
+    },
+    {
+      "id": "dravik_sorn", "name": "Dravik Sorn", "title": "Raid-Chief",
+      "factionName": "Vorrak Clans", "shipClass": "Avanti_Destroyer", "flagshipName": "VCR Bloodwake",
+      "biography": "The fastest blade among the clans. Sorn hits, burns and is gone before a defence can form - and has never once stayed to hold what he took.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 1.0, "g": 0.45, "b": 0.3, "a": 1.0 },
+      "era": 0, "auto": true, "leader": true, "successor": "grask_ulven",
+      "buffs": [ { "buff": "Speed", "value": 0.25 }, { "buff": "Damage", "value": 0.10 } ]
+    },
+    {
+      "id": "varethis_kaal", "name": "Varethis Kaal", "title": "Fleet Lord",
+      "factionName": "Avanti Empire", "shipClass": "Avanti_Capital", "flagshipName": "AIS Throne of Ashes",
+      "biography": "Last Fleet Lord of the old throne. Kaal treats every retreat as treason and every lost ship as a stain on the Emperor's name. His gunners are drilled in the ancient imperial doctrine: strike first, from further away, and never miss twice.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 0.85, "g": 0.7, "b": 0.3, "a": 1.0 },
+      "era": 2, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "Range", "value": 0.15 }, { "buff": "Accuracy", "value": 0.10 }, { "buff": "Resolve", "value": 0.30 } ]
+    },
+    {
+      "id": "ossirak_tel", "name": "Ossirak Tel", "title": "Marshal",
+      "factionName": "Severed Hand", "shipClass": "Avanti_Cruiser", "flagshipName": "SHV Unbroken Oath",
+      "biography": "Former commander of the Imperial Guard who turned his officers against the throne. Cold, methodical and utterly disciplined - his fleets execute every manoeuvre on the second.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 0.8, "g": 0.8, "b": 0.85, "a": 1.0 },
+      "era": 2, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "AbilityCooldown", "value": 0.25 }, { "buff": "Accuracy", "value": 0.10 }, { "buff": "Reinforcement", "value": 0.25 } ]
+    },
+    {
+      "id": "hazrun_vesh", "name": "Hazrun Vesh", "title": "Warlord-Priest",
+      "factionName": "Kesh Dominion", "shipClass": "Avanti_Carrier", "flagshipName": "KDS Hymn of Chains",
+      "biography": "Prophet-king of the Kesh, who sends slave-crewed squadrons to die in waves and calls it worship. His shrine-carrier sings the old hymns over the comm channels as it launches.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 0.75, "g": 0.35, "b": 0.9, "a": 1.0 },
+      "era": 2, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "FighterLaunch", "value": 0.35 }, { "buff": "HullRepair", "value": 0.04 } ]
+    },
+    {
+      "id": "ilvarra_quen", "name": "Ilvarra Quen", "title": "Magnate",
+      "factionName": "Thessary Concord", "shipClass": "Avanti_Cruiser", "flagshipName": "TCM Gilded Tithe",
+      "biography": "Banker, broker and warlord. Quen's mercenary contracts keep her fleets topped up and her shields the best that money can buy.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 0.4, "g": 0.9, "b": 0.7, "a": 1.0 },
+      "era": 2, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "ShieldRegen", "value": 0.40 }, { "buff": "Reinforcement", "value": 0.30 } ]
+    },
+    {
+      "id": "kethrax_vol", "name": "Kethrax Vol", "title": "Pyre-Marshal",
+      "factionName": "Ashcrown Legion", "shipClass": "Avanti_Capital", "flagshipName": "ALP Cinderfall",
+      "biography": "Zealot of the burning crown. Vol would sooner cinder a world than surrender it, and his crews would sooner die than be taken. They fight to the last ship.",
+      "powerMultiplier": 1.35, "portraitTint": { "r": 1.0, "g": 0.55, "b": 0.15, "a": 1.0 },
+      "era": 2, "auto": true, "leader": true, "successor": "",
+      "buffs": [ { "buff": "Damage", "value": 0.20 }, { "buff": "Resolve", "value": 0.60 } ]
+    },
+    {
+      "id": "sereth_vaun", "name": "Sereth Vaun", "title": "High Commodore",
+      "factionName": "Avanti Empire", "shipClass": "Avanti_Cruiser", "flagshipName": "AIS Oathbearer",
+      "biography": "Kaal's chosen hand while the Fleet Lord sits in council. Vaun was raised on the throne's gunnery decks and quotes imperial doctrine from memory - but he has never yet had to bleed for it.",
+      "powerMultiplier": 1.25, "portraitTint": { "r": 0.8, "g": 0.65, "b": 0.35, "a": 1.0 },
+      "era": 0, "auto": true, "leader": false, "successor": "ilyra_dask",
+      "buffs": [ { "buff": "Range", "value": 0.08 }, { "buff": "Resolve", "value": 0.15 } ]
+    },
+    {
+      "id": "corvin_ael", "name": "Corvin Ael", "title": "Sub-Marshal",
+      "factionName": "Severed Hand", "shipClass": "Avanti_Destroyer", "flagshipName": "SHV Quiet Knife",
+      "biography": "One of the guard officers who opened the palace doors for Tel. Ael keeps the Hand's raiding wings on a tight clock and speaks only when an order needs giving.",
+      "powerMultiplier": 1.25, "portraitTint": { "r": 0.7, "g": 0.72, "b": 0.8, "a": 1.0 },
+      "era": 0, "auto": true, "leader": false, "successor": "temmar_ves",
+      "buffs": [ { "buff": "AbilityCooldown", "value": 0.12 }, { "buff": "Reinforcement", "value": 0.12 } ]
+    },
+    {
+      "id": "mother_usk", "name": "Mother Usk", "title": "Choir-Mistress",
+      "factionName": "Kesh Dominion", "shipClass": "Avanti_Cruiser", "flagshipName": "KDS Litany of Thorns",
+      "biography": "Keeper of Vesh's war-hymns. Usk leads the Dominion's outer choirs, sending penitent squadrons into the guns with the prophet's verses in their ears.",
+      "powerMultiplier": 1.25, "portraitTint": { "r": 0.65, "g": 0.3, "b": 0.8, "a": 1.0 },
+      "era": 0, "auto": true, "leader": false, "successor": "brother_hal",
+      "buffs": [ { "buff": "FighterLaunch", "value": 0.18 }, { "buff": "HullRepair", "value": 0.02 } ]
+    },
+    {
+      "id": "orren_talgaz", "name": "Orren Talgaz", "title": "Factor",
+      "factionName": "Thessary Concord", "shipClass": "Avanti_Destroyer", "flagshipName": "TCM Prompt Remittance",
+      "biography": "Quen's collector on the frontier. Talgaz prices every engagement before it starts and walks away from any fight that does not pay - unless the contract says otherwise.",
+      "powerMultiplier": 1.25, "portraitTint": { "r": 0.35, "g": 0.8, "b": 0.6, "a": 1.0 },
+      "era": 0, "auto": true, "leader": false, "successor": "senna_pell",
+      "buffs": [ { "buff": "ShieldRegen", "value": 0.20 }, { "buff": "Reinforcement", "value": 0.12 } ]
+    },
+    {
+      "id": "vasha_embrel", "name": "Vasha Embrel", "title": "Cinder-Captain",
+      "factionName": "Ashcrown Legion", "shipClass": "Avanti_Cruiser", "flagshipName": "ALP Ember Vow",
+      "biography": "Sworn to the burning crown at fourteen. Embrel carries Vol's pyre-oath into the outer systems and burns what she cannot hold.",
+      "powerMultiplier": 1.25, "portraitTint": { "r": 0.95, "g": 0.5, "b": 0.2, "a": 1.0 },
+      "era": 0, "auto": true, "leader": false, "successor": "rhosk_tarn",
+      "buffs": [ { "buff": "Damage", "value": 0.10 }, { "buff": "Resolve", "value": 0.30 } ]
+    },
+    {
+      "id": "ilyra_dask", "name": "Ilyra Dask", "title": "Commodore",
+      "factionName": "Avanti Empire", "shipClass": "Avanti_Corvette", "flagshipName": "AIS Last Ember",
+      "biography": "Vaun's flag captain, raised to command over his wreck. She has the doctrine but not the ships.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.75, "g": 0.6, "b": 0.35, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "Range", "value": 0.05 }, { "buff": "Resolve", "value": 0.10 } ]
+    },
+    {
+      "id": "temmar_ves", "name": "Temmar Ves", "title": "Wing-Captain",
+      "factionName": "Severed Hand", "shipClass": "Avanti_Corvette", "flagshipName": "SHV Small Mercy",
+      "biography": "Ael's wingman, now carrying his clock and his grudges.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.65, "g": 0.67, "b": 0.75, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "AbilityCooldown", "value": 0.08 } ]
+    },
+    {
+      "id": "brother_hal", "name": "Brother Hal", "title": "Cantor",
+      "factionName": "Kesh Dominion", "shipClass": "Avanti_Destroyer", "flagshipName": "KDS Small Psalm",
+      "biography": "Usk's youngest cantor, who sang her last verse over the open channel and swore to finish it.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.6, "g": 0.3, "b": 0.75, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "FighterLaunch", "value": 0.10 } ]
+    },
+    {
+      "id": "senna_pell", "name": "Senna Pell", "title": "Junior Factor",
+      "factionName": "Thessary Concord", "shipClass": "Avanti_Corvette", "flagshipName": "TCM Outstanding Balance",
+      "biography": "Talgaz's ledger-keeper, who inherited his debts along with his post.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.3, "g": 0.75, "b": 0.55, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "ShieldRegen", "value": 0.12 } ]
+    },
+    {
+      "id": "rhosk_tarn", "name": "Rhosk Tarn", "title": "Ash-Lieutenant",
+      "factionName": "Ashcrown Legion", "shipClass": "Avanti_Corvette", "flagshipName": "ALP Coal Promise",
+      "biography": "Embrel's lieutenant, who scattered her ashes over the world that killed her and swore the same oath.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.9, "g": 0.45, "b": 0.2, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "Damage", "value": 0.06 }, { "buff": "Resolve", "value": 0.20 } ]
+    },
+    {
+      "id": "grask_ulven", "name": "Grask Ulven", "title": "Raid-Second",
+      "factionName": "Vorrak Clans", "shipClass": "Avanti_Corvette", "flagshipName": "VCR Ashwake",
+      "biography": "Sorn's blood-sworn second, who took the raid-chief's place and none of his luck.",
+      "powerMultiplier": 1.15, "portraitTint": { "r": 0.9, "g": 0.4, "b": 0.28, "a": 1.0 },
+      "era": 0, "auto": false, "leader": false, "successor": "",
+      "buffs": [ { "buff": "Speed", "value": 0.12 }, { "buff": "Damage", "value": 0.05 } ]
+    }
+  ]
+}

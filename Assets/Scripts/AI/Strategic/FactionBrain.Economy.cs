@@ -33,6 +33,7 @@ public partial class FactionBrain
         AddShipyardOption();
         AddShipyardUpgradeOption();
         AddBattleStationOption();
+        AddMinefieldOption();
         AddStationDemolishOption();
         AddProbeOption(); // FactionBrain.Probes.cs
         economyOptions.Sort((a, b) => b.score.CompareTo(a.score));
@@ -89,7 +90,7 @@ public partial class FactionBrain
     {
         List<Ship> candidates = new List<Ship>();
 
-        foreach (Ship ship in faction.roster)
+        foreach (Ship ship in faction.Buildable)
         {
             if (ship != null && !candidates.Contains(ship)) candidates.Add(ship);
         }
@@ -177,6 +178,19 @@ public partial class FactionBrain
             mix[FleetRole.Carrier] += 0.15f * capital;
             mix[FleetRole.Bomber] += 0.2f * capital;
             mix[FleetRole.Fighter] += 0.1f * capital;
+        }
+
+        global::Rivals.Dossier learned = global::Rivals.For(faction);
+        float confidence = global::Rivals.Confidence(learned);
+        if (confidence > 0f)
+        {
+            float theirStrike = global::Rivals.RoleShare(learned, FleetRole.Fighter) + global::Rivals.RoleShare(learned, FleetRole.Bomber) + global::Rivals.RoleShare(learned, FleetRole.Carrier);
+            float theirLine = global::Rivals.RoleShare(learned, FleetRole.Line);
+            float theirScreens = global::Rivals.RoleShare(learned, FleetRole.Screen);
+            mix[FleetRole.Interceptor] += 0.3f * confidence * theirStrike;
+            mix[FleetRole.Screen] += 0.15f * confidence * theirStrike;
+            mix[FleetRole.Bomber] += 0.25f * confidence * theirLine;
+            mix[FleetRole.Line] += 0.2f * confidence * theirScreens;
         }
 
         Normalize(mix);
@@ -509,6 +523,33 @@ public partial class FactionBrain
                 stationBuiltAt[target] = now;
                 return true;
             }
+        });
+    }
+
+    private void AddMinefieldOption()
+    {
+        if (IncomePerMinute <= 0f) return;
+        Planet best = null;
+        float bestScore = 0f;
+        foreach (Planet planet in owned)
+        {
+            if (planet.minefieldLevel >= Planet.MaxMinefield || HostileDepth(planet) > 1 || GroundCampaign.OrbitDenied(planet)) continue;
+            float pressure = Mathf.Min(2f, AttacksOn(planet).count * 0.5f) + (ThreatAt(planet) > OwnPowerAt(planet) + Strength.Defenses(planet) ? 0.6f : 0.2f) + (planet.hasCapitalShipyard ? 0.3f : 0f);
+            float score = pressure * (1f - planet.minefieldLevel / (float)Planet.MaxMinefield);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = planet;
+            }
+        }
+        if (best == null) return;
+        Planet target = best;
+        economyOptions.Add(new EconomyOption
+        {
+            label = $"Minefield @ {target.planetName}",
+            cost = Planet.MinefieldCost,
+            score = bestScore * personality.defensiveness,
+            execute = () => LayMinefield(target)
         });
     }
 

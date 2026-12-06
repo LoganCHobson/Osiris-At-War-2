@@ -19,6 +19,7 @@ public class RegimentType : ScriptableObject
     public bool avanti;
     [Tooltip("Raised by planets on their own to hold their sectors. Never trained or embarked.")]
     public bool militia;
+    [Min(0)] public int eraFrom;
 
     [Header("Ground battle")]
     public GameObject modelPrefab;

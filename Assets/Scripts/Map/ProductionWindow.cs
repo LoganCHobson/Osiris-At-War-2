@@ -120,7 +120,7 @@ public class ProductionWindow : MonoBehaviour
             UIBits.EscapeConsumedFrame = Time.frameCount;
             Close();
         }
-        UIBits.ModalOpen = IsOpen || DefensePlanner.IsOpen || PickingDestination;
+        UIBits.ModalOpen = IsOpen || DefensePlanner.IsOpen || ArmyWindow.IsOpen || PickingDestination;
 
         if (!IsOpen || Time.unscaledTime < nextRefreshAt) return;
         nextRefreshAt = Time.unscaledTime + RefreshInterval;
@@ -241,7 +241,7 @@ public class ProductionWindow : MonoBehaviour
         shipRows.Clear();
         if (faction == null) return;
 
-        foreach (Ship ship in faction.roster.Where(s => s != null))
+        foreach (Ship ship in faction.Buildable)
         {
             ProductionShipRow row = Instantiate(shipRowPrefab, shipList, false);
             row.name = ship.name;

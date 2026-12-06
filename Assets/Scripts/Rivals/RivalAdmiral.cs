@@ -23,7 +23,7 @@ public class RivalAdmiral
     public string[] theyFled;       // after they retreated from the player
 
     // A battle opens and they have noticed one of the player's habits (Rivals.Tendency).
-    public string[] onCarriers, onHeavyLine, onScreens, onRetreats, onAggressive, onOutnumbers;
+    public string[] onCarriers, onHeavyLine, onScreens, onRetreats, onAggressive, onOutnumbers, onStrikeCraft, onAutoresolve, onStaging;
 
     public string FullName => $"{title} {name}";
 
@@ -35,6 +35,9 @@ public class RivalAdmiral
         Rivals.Tendency.Retreats => onRetreats,
         Rivals.Tendency.Aggressive => onAggressive,
         Rivals.Tendency.Outnumbers => onOutnumbers,
+        Rivals.Tendency.StrikeCraft => onStrikeCraft,
+        Rivals.Tendency.Autoresolves => onAutoresolve,
+        Rivals.Tendency.Staging => onStaging,
         _ => null
     };
 

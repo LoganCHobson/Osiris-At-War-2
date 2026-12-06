@@ -171,23 +171,34 @@ public static class ProductionOrders
     {
         if (order == null || order.ship == null || string.IsNullOrEmpty(order.deliverTo)) return false;
         if (order.deliverTo == yard.planetName) return false;
+        bool moreComing = yard.shipBuildQueue.Exists(o => o.deliverTo == order.deliverTo);
+        return AddToConvoy(yard, ShipEntry.New(order.ship, yard.owner), order.deliverTo, moreComing);
+    }
 
-        GalacticFleet convoy = FindConvoy(yard, order.deliverTo);
+    public static bool DeliverArmy(Planet world, ArmyEntry army, string deliverTo, bool moreComing)
+    {
+        Ship transport = GroundRoster.Transport(world.owner);
+        if (army == null || transport == null || string.IsNullOrEmpty(deliverTo) || deliverTo == world.planetName) return false;
+        return AddToConvoy(world, ShipEntry.Transport(transport, army), deliverTo, moreComing);
+    }
+
+    private static bool AddToConvoy(Planet yard, ShipEntry ship, string deliverTo, bool moreComing)
+    {
+        if (ship == null) return false;
+        GalacticFleet convoy = FindConvoy(yard, deliverTo);
         if (convoy == null)
         {
             int slot = yard.FindFreeSlot();
-            if (slot < 0 || FleetPanel.Instance == null) return false; // Nowhere to gather - it stays at the yard.
+            if (slot < 0 || FleetPanel.Instance == null) return false;
 
             convoy = FleetPanel.Instance.CreateFleetInSlot(yard, slot);
             if (convoy == null) return false;
             convoy.faction = yard.owner;
-            convoy.pendingDelivery = order.deliverTo;
+            convoy.pendingDelivery = deliverTo;
         }
 
-        convoy.ships.Add(ShipEntry.New(order.ship, yard.owner));
+        convoy.ships.Add(ship);
         convoy.EnsureValidLead();
-
-        bool moreComing = yard.shipBuildQueue.Exists(o => o.deliverTo == order.deliverTo);
         if (!moreComing) Dispatch(convoy);
         return true;
     }

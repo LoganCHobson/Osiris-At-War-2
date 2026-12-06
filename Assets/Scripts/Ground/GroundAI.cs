@@ -56,6 +56,8 @@ public class GroundAI
             battle.CallStrike(side, GroundStrike.Bombardment, area, area);
         if (battle.StrikeReady(side, GroundStrike.BombingRun) && TryFindLine(out Vector3 from, out Vector3 to))
             battle.CallStrike(side, GroundStrike.BombingRun, from, to);
+        else if (battle.StrikeReady(side, GroundStrike.Strafe) && TryFindLine(out Vector3 sFrom, out Vector3 sTo))
+            battle.CallStrike(side, GroundStrike.Strafe, sFrom, sTo);
     }
 
     private bool Withdraw(GroundBattleManager battle, Squad squad)

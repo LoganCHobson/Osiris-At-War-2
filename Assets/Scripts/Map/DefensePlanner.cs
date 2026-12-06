@@ -54,7 +54,7 @@ public class DefensePlanner : MonoBehaviour
     {
         if (instance == null || instance.shade == null) return;
         instance.shade.gameObject.SetActive(false);
-        UIBits.ModalOpen = ProductionWindow.IsOpen;
+        UIBits.ModalOpen = ProductionWindow.IsOpen || ArmyWindow.IsOpen;
     }
 
     private void Awake()

@@ -135,7 +135,7 @@ public class GroundReplayRecorder
 
     public void Strike(GroundStrike strike, Vector3 from, Vector3 to)
     {
-        int kind = strike == GroundStrike.BombingRun ? GroundReplayData.EventBombing : strike == GroundStrike.Bombardment ? GroundReplayData.EventBombardment : GroundReplayData.EventLance;
+        int kind = GroundBattleRules.IsAirRun(strike) ? GroundReplayData.EventBombing : strike == GroundStrike.Bombardment ? GroundReplayData.EventBombardment : GroundReplayData.EventLance;
         Data.events.Add(new GroundReplayEvent { time = battle.Elapsed, kind = kind, from = from, to = to });
     }
 

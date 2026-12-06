@@ -1,0 +1,31 @@
+{
+  "eras": [
+    {
+      "name": "Era 0 - The Crossing",
+      "advanceAfterMinutes": 120,
+      "requireAll": false,
+      "storyCard": "campaign_start",
+      "flashpoints": [
+        { "id": "hold_twenty", "title": "Hold twenty worlds", "kind": "OwnPlanets", "faction": "player", "count": 20 },
+        { "id": "kill_vaun", "title": "Destroy High Commodore Sereth Vaun", "kind": "KillHero", "hero": "sereth_vaun" }
+      ]
+    },
+    {
+      "name": "Era 1 - The Long War",
+      "advanceAfterMinutes": 120,
+      "requireAll": false,
+      "storyCard": "",
+      "flashpoints": [
+        { "id": "hold_forty", "title": "Hold forty worlds", "kind": "OwnPlanets", "faction": "player", "count": 40 },
+        { "id": "avanti_rising", "title": "Any Avanti power holds thirty worlds", "kind": "OwnPlanets", "faction": "any", "count": 30 }
+      ]
+    },
+    {
+      "name": "Era 2 - The Warlords",
+      "advanceAfterMinutes": 0,
+      "requireAll": false,
+      "storyCard": "",
+      "flashpoints": []
+    }
+  ]
+}

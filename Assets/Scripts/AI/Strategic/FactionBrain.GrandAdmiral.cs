@@ -25,13 +25,20 @@ public partial class FactionBrain
     public const int MaxGroundBuildingCandidates = 10;
     public const int GroundSitesPerKind = 2;
 
-    private enum GAOrder { Continue, Hold, Move, Attack, Detach, Merge }
+    private enum GAOrder { Continue, Hold, Move, Attack, Detach, Merge, Transfer }
+
+    private enum GAPreset { None, Raiders, Half, Craft, Line }
+
+    public const int MaxShipCandidates = 20;
+    public const int YardsPerShip = 2;
+    public const int MaxMinefieldSites = 2;
 
     private struct GAFleetAction
     {
         public GAOrder order;
         public Planet target;
         public GalacticFleet other;
+        public GAPreset preset;
     }
 
     private struct GAFleetView
@@ -43,7 +50,7 @@ public partial class FactionBrain
         public int transports;
     }
 
-    private enum GABuildKind { Save, Ship, Shipyard, YardUpgrade, Station, StationDemolish, TaxOffice, GroundBuilding, Regiment, Transport, Probe }
+    private enum GABuildKind { Save, Ship, Shipyard, YardUpgrade, Station, StationDemolish, TaxOffice, GroundBuilding, Regiment, Transport, Probe, Minefield }
 
     private class GABuildOption
     {
@@ -55,6 +62,7 @@ public partial class FactionBrain
         public RegimentType regiment;
         public GalacticFleet fleet;
         public int cost;
+        public int yardRank;
         public bool selfPaid;
         public Func<bool> execute;
     }
@@ -122,6 +130,7 @@ public partial class FactionBrain
     private void BeginStrategistTick()
     {
         gaNextTickAt = now + (float)Knob(GASpec.Knob.StrategistTickSeconds, 10);
+        GAThinking.Begin(faction, now);
         if (gaRecord != null && (now - gaSegmentStart >= Knob(GASpec.Knob.SegmentSeconds, 200) || gaRecord.Full)) FinishSegment("ongoing");
         if (gaRecord == null) StartSegment();
 
@@ -362,6 +371,11 @@ public partial class FactionBrain
         x[GAStrategistSpec.EnemyFleetsSeen] = Math.Min(3.0, enemySeen / 10.0);
         x[GAStrategistSpec.GroundContested] = contested / ownedCount;
         x[GAStrategistSpec.Sieges] = Math.Min(5, sieges) / 5.0;
+        Dictionary<FleetRole, float> threatMix = MemoryOf(MainThreat());
+        for (int r = 0; r < StrategistRoles.Length; r++) x[GAStrategistSpec.ThreatMixFirst + r] = MixShare(threatMix, StrategistRoles[r]);
+        x[GAStrategistSpec.ThreatKnown] = threatMix != null && threatMix.Values.Sum() > 0f ? 1.0 : 0.0;
+        x[GAStrategistSpec.Era] = Math.Min(1.0, Eras.Index / 2.0);
+        x[GAStrategistSpec.HeroesAlive] = Math.Min(1.0, myFleets.Sum(f => f.ships.Count(s => s != null && !string.IsNullOrEmpty(s.hero))) / 3.0);
         return x;
     }
 
@@ -435,7 +449,20 @@ public partial class FactionBrain
         int combatShips = view.ships - view.transports;
         if (bestAttack != null && combatShips >= 4 && here.FindFreeSlot() >= 0)
         {
-            actions.Add(new GAFleetAction { order = GAOrder.Detach, target = bestAttack });
+            foreach (GAPreset preset in new[] { GAPreset.Half, GAPreset.Raiders, GAPreset.Craft, GAPreset.Line })
+            {
+                List<ShipEntry> picked = DetachPick(view.fleet, preset);
+                if (picked.Count > 0 && picked.Count < view.fleet.ships.Count) actions.Add(new GAFleetAction { order = GAOrder.Detach, target = bestAttack, preset = preset });
+            }
+        }
+
+        if (HeroAboard(view.fleet) != null)
+        {
+            GalacticFleet escort = myFleets
+                .Where(f => f != view.fleet && f.ships.Count > 0 && !f.IsTraveling && f.currentPlanet != null && HeroAboard(f) == null && world.Hops(here, f.currentPlanet) <= MergeRadius)
+                .OrderByDescending(Strength.Of)
+                .FirstOrDefault();
+            if (escort != null) actions.Add(new GAFleetAction { order = GAOrder.Transfer, target = escort.currentPlanet, other = escort });
         }
 
         GalacticFleet partner = null;
@@ -454,6 +481,7 @@ public partial class FactionBrain
         if (forced != null && !actions.Any(a => a.order == forcedOrder && a.target == forced))
         {
             GAFleetAction extra = new GAFleetAction { order = forcedOrder, target = forced };
+            if (forcedOrder == GAOrder.Detach) extra.preset = GAPreset.Half;
             if (forcedOrder == GAOrder.Merge) extra.other = myFleets.FirstOrDefault(f => f != view.fleet && f.currentPlanet == forced && !f.IsTraveling);
             if (forcedOrder != GAOrder.Merge || extra.other != null)
             {
@@ -469,9 +497,12 @@ public partial class FactionBrain
     {
         double[] c = new double[GAStrategistSpec.FleetWidth];
         Planet target = action.target ?? view.planet;
-        c[GAStrategistSpec.FOrderContinue + (int)action.order] = 1.0;
+        if (action.order == GAOrder.Transfer) c[GAStrategistSpec.FOrderTransfer] = 1.0;
+        else c[GAStrategistSpec.FOrderContinue + (int)action.order] = 1.0;
 
-        float mine = action.order == GAOrder.Detach ? view.power * 0.5f
+        List<ShipEntry> detached = action.order == GAOrder.Detach ? DetachPick(view.fleet, action.preset) : null;
+        float detachedPower = detached != null ? detached.Sum(s => ((Ship)s) != null ? ((Ship)s).combatPower : 0f) : 0f;
+        float mine = action.order == GAOrder.Detach ? detachedPower
             : action.order == GAOrder.Merge && action.other != null ? view.power + Strength.Of(action.other)
             : view.power;
         bool ours = target.owner == faction;
@@ -500,6 +531,24 @@ public partial class FactionBrain
         c[GAStrategistSpec.FThreatHere] = Math.Min(10.0, ThreatAt(view.planet) / (view.power + 100.0));
         c[GAStrategistSpec.FTargetHasYard] = target.hasCapitalShipyard ? 1.0 : 0.0;
         c[GAStrategistSpec.FTargetNeutral] = IsNeutralPlanet(target) ? 1.0 : 0.0;
+        HeroDefinition hero = HeroAboard(view.fleet);
+        if (hero != null)
+        {
+            c[GAStrategistSpec.FHeroAboard] = 1.0;
+            c[GAStrategistSpec.FHeroRank] = HeroProgress.Rank(hero.id) / (double)HeroProgress.MaxRank;
+            c[GAStrategistSpec.FHeroBuff] = Math.Min(2.0, Enum.GetValues(typeof(HeroBuff)).Cast<HeroBuff>().Sum(b => hero.Buff(b)));
+        }
+        if (action.order == GAOrder.Transfer && action.other != null)
+        {
+            c[GAStrategistSpec.FOtherPower] = Math.Min(1.0, Strength.Of(action.other) / (TotalPower + 1.0));
+            c[GAStrategistSpec.FOtherBusy] = orders.TryGetValue(action.other.gameObject.name, out FleetOrder busy) && busy.kind != OrderKind.Defend && busy.kind != OrderKind.Garrison ? 1.0 : 0.0;
+        }
+        if (detached != null)
+        {
+            if (action.preset != GAPreset.None) c[GAStrategistSpec.FPresetFirst + (int)action.preset - 1] = 1.0;
+            c[GAStrategistSpec.FDetachShare] = view.power > 0f ? Math.Min(1.0, detachedPower / view.power) : 0.0;
+            c[GAStrategistSpec.FDetachCounter] = CounterAgainst(detached, MemoryOf(target.owner));
+        }
         return c;
     }
 
@@ -533,6 +582,14 @@ public partial class FactionBrain
             gaLastDecided[fleet.gameObject.name] = now;
             if (pick == null) continue;
             gaTick.Fleets.Add(pick);
+            GAThinking.Thought thought = GAThinking.Note(faction, "Fleet", $"{fleet.gameObject.name} at {view.planet.planetName}", actions.Select(Describe).ToList(), pick.Distribution, pick.Action);
+            GAFleetAction picked = actions[pick.Action];
+            if (thought != null && picked.target != null && picked.target != view.planet)
+            {
+                thought.arrow = true;
+                thought.from = view.planet.transform.position;
+                thought.to = picked.target.transform.position;
+            }
             if (ExecuteFleet(view, actions[pick.Action])) moved++;
         }
         StrategistIntent = $"Fleets moved {moved}";
@@ -564,9 +621,10 @@ public partial class FactionBrain
             case GAOrder.Attack:
                 return Send(fleet, action.target, IsNeutralPlanet(action.target) ? OrderKind.Expand : OrderKind.Attack);
             case GAOrder.Detach:
-                int count = (view.ships - view.transports) / 2;
-                GalacticFleet split = count > 0 ? SplitOff(fleet, count) : null;
+                GalacticFleet split = SplitShips(fleet, DetachPick(fleet, action.preset));
                 return split != null && Send(split, action.target, OrderKind.Attack);
+            case GAOrder.Transfer:
+                return TransferHero(fleet, action.other);
             case GAOrder.Merge:
                 GalacticFleet into = action.other;
                 if (into == null || into.ships.Count == 0) return false;
@@ -595,10 +653,11 @@ public partial class FactionBrain
         foreach (string key in done) gaPendingMerge.Remove(key);
     }
 
-    private Planet BestYardFor(Ship ship)
+    private Planet BestYardFor(Ship ship) => BestYardsFor(ship, 1).FirstOrDefault();
+
+    private List<Planet> BestYardsFor(Ship ship, int count)
     {
-        Planet best = null;
-        float bestScore = float.MinValue;
+        List<(Planet planet, float score)> yards = new List<(Planet, float)>();
         foreach (Planet planet in owned)
         {
             if (!planet.hasCapitalShipyard || planet.shipBuildQueue.Count >= personality.shipsQueuedPerShipyard) continue;
@@ -607,19 +666,15 @@ public partial class FactionBrain
 
             int depth = HostileDepth(planet);
             float score = -planet.shipBuildQueue.Count * 2f - (depth == int.MaxValue ? 0f : Mathf.Abs(depth - 1)) - (ThreatAt(planet) > OwnPowerAt(planet) + Strength.Defenses(planet) ? 5f : 0f);
-            if (score > bestScore)
-            {
-                bestScore = score;
-                best = planet;
-            }
+            yards.Add((planet, score));
         }
-        return best;
+        return yards.OrderByDescending(y => y.score).Take(count).Select(y => y.planet).ToList();
     }
 
     private List<Ship> RosterShips()
     {
         List<Ship> ships = new List<Ship>();
-        foreach (Ship ship in faction.roster)
+        foreach (Ship ship in faction.Buildable)
         {
             if (ship != null && !ships.Contains(ship)) ships.Add(ship);
         }
@@ -629,38 +684,31 @@ public partial class FactionBrain
     private List<GABuildOption> BuildOptions()
     {
         List<GABuildOption> options = new List<GABuildOption> { new GABuildOption { kind = GABuildKind.Save } };
-        List<Ship> roster = RosterShips();
-        foreach (FleetRole role in StrategistRoles)
+        List<Ship> roster = RosterShips()
+            .Where(s => Manpower.CanAfford(faction, s))
+            .OrderBy(s => Array.IndexOf(StrategistRoles, s.fleetRole))
+            .ThenByDescending(s => s.combatPower / Mathf.Max(1, s.cost))
+            .ToList();
+        int shipOptions = 0;
+        foreach (Ship ship in roster)
         {
-            Ship best = null;
-            Planet bestYard = null;
-            float bestValue = float.MinValue;
-            foreach (Ship ship in roster)
+            List<Planet> yards = BestYardsFor(ship, YardsPerShip);
+            for (int rank = 0; rank < yards.Count && shipOptions < MaxShipCandidates; rank++)
             {
-                if (ship.fleetRole != role || !Manpower.CanAfford(faction, ship)) continue;
-                Planet yard = BestYardFor(ship);
-                if (yard == null) continue;
-                float value = ship.combatPower / Mathf.Max(1, ship.cost) + Shipyards.RequiredTier(ship) * 0.001f;
-                if (value > bestValue)
+                Ship chosen = ship;
+                Planet site = yards[rank];
+                options.Add(new GABuildOption
                 {
-                    bestValue = value;
-                    best = ship;
-                    bestYard = yard;
-                }
+                    kind = GABuildKind.Ship, ship = chosen, site = site, cost = chosen.cost, yardRank = rank,
+                    execute = () =>
+                    {
+                        if (site.owner != faction || !site.hasCapitalShipyard || !Shipyards.CanBuild(site, chosen) || !Manpower.CanAfford(faction, chosen)) return false;
+                        site.shipBuildQueue.Add(new ShipBuildOrder { ship = chosen, remainingTime = faction.BuildTime(chosen) });
+                        return true;
+                    }
+                });
+                shipOptions++;
             }
-            if (best == null) continue;
-            Ship chosen = best;
-            Planet site = bestYard;
-            options.Add(new GABuildOption
-            {
-                kind = GABuildKind.Ship, ship = chosen, site = site, cost = chosen.cost,
-                execute = () =>
-                {
-                    if (site.owner != faction || !site.hasCapitalShipyard || !Shipyards.CanBuild(site, chosen) || !Manpower.CanAfford(faction, chosen)) return false;
-                    site.shipBuildQueue.Add(new ShipBuildOrder { ship = chosen, remainingTime = faction.BuildTime(chosen) });
-                    return true;
-                }
-            });
         }
 
         Planet yardSite = null;
@@ -738,12 +786,39 @@ public partial class FactionBrain
                 execute = () => Build(target, "Tax Office", p => p.hasTaxOffice = true, p => !p.hasTaxOffice)
             });
         }
+        AddMinefieldOptions(options);
         AddDemolishOptions(options);
         AddProbeOptions(options);
         AddRegimentOptions(options);
         AddTransportOptions(options);
         AddGroundBuildingOptions(options);
         return options;
+    }
+
+    private IEnumerable<Planet> MinefieldCandidates() => owned
+        .Where(p => p.minefieldLevel < Planet.MaxMinefield && !GroundCampaign.OrbitDenied(p))
+        .OrderByDescending(p => AttacksOn(p).count * 2f + (HostileDepth(p) <= 1 ? 1f : 0f) + ThreatAt(p) / (TotalPower + 100f) + (p.hasCapitalShipyard ? 0.5f : 0f))
+        .Take(MaxMinefieldSites);
+
+    private void AddMinefieldOptions(List<GABuildOption> options)
+    {
+        foreach (Planet planet in MinefieldCandidates())
+        {
+            Planet target = planet;
+            options.Add(new GABuildOption
+            {
+                kind = GABuildKind.Minefield, site = target, cost = Planet.MinefieldCost,
+                execute = () => LayMinefield(target)
+            });
+        }
+    }
+
+    private bool LayMinefield(Planet planet)
+    {
+        if (planet == null || planet.owner != faction || planet.minefieldLevel >= Planet.MaxMinefield) return false;
+        planet.minefieldLevel++;
+        Log($"Laid mines at {planet.planetName} (level {planet.minefieldLevel})");
+        return true;
     }
 
     private List<GABuildOption> Affordable(List<GABuildOption> options, int credits) =>
@@ -942,9 +1017,14 @@ public partial class FactionBrain
     private double[] BuildFeatures(GABuildOption option, int credits, Dictionary<FleetRole, float> desired, Dictionary<FleetRole, float> current, float ownTotal)
     {
         double[] c = new double[GAStrategistSpec.BuildWidth];
-        c[GAStrategistSpec.BKindSave + (int)option.kind] = 1.0;
+        if (option.kind == GABuildKind.Minefield) c[GAStrategistSpec.BKindMinefield] = 1.0;
+        else c[GAStrategistSpec.BKindSave + (int)option.kind] = 1.0;
         if (option.ship != null)
         {
+            c[GAStrategistSpec.BTier] = Shipyards.RequiredTier(option.ship) / (double)Shipyards.MaxTier;
+            c[GAStrategistSpec.BBuildTime] = Math.Min(2.0, faction.BuildTime(option.ship) / 300.0);
+            c[GAStrategistSpec.BCounterScore] = CounterAgainst(option.ship.fleetRole, MemoryOf(MainThreat()));
+            c[GAStrategistSpec.BYardRank] = option.yardRank;
             int role = Array.IndexOf(StrategistRoles, option.ship.fleetRole);
             if (role >= 0) c[GAStrategistSpec.BRoleFirst + role] = 1.0;
             c[GAStrategistSpec.BLogPowerPerCost] = Math.Log(1.0 + 100.0 * option.ship.combatPower / Math.Max(1, option.ship.cost));
@@ -963,6 +1043,10 @@ public partial class FactionBrain
             c[GAStrategistSpec.BSiteBuildings] = Math.Min(1.0, place.Sectors.Sum(s => s.StructureCount) / 8.0);
             c[GAStrategistSpec.BSiteGarrison] = ours ? Garrison(place) : 0.0;
             c[GAStrategistSpec.BSiteContested] = GroundWar.IsContested(place) ? 1.0 : 0.0;
+            (int attacks, float attackPower) = AttacksOn(place);
+            c[GAStrategistSpec.BSiteAttacks] = Math.Min(1.0, attacks / AttackHistoryScale);
+            c[GAStrategistSpec.BSiteAttackPower] = Math.Min(2.0, attackPower / AttackPowerScale);
+            c[GAStrategistSpec.BSiteMinefield] = place.minefieldLevel / (double)Planet.MaxMinefield;
         }
         switch (option.kind)
         {
@@ -1027,6 +1111,7 @@ public partial class FactionBrain
             GAPick pick = gaPolicy.Choose(gaState, GADecision.Build, BuildRows(options, credits));
             if (pick == null) break;
             gaTick.Builds.Add(pick);
+            GAThinking.Note(faction, "Build", $"{credits} credits", options.Select(Describe).ToList(), pick.Distribution, pick.Action);
             GABuildOption chosen = options[pick.Action];
             if (chosen.kind == GABuildKind.Save) break;
             all.Remove(chosen);
@@ -1077,6 +1162,38 @@ public partial class FactionBrain
         return actions;
     }
 
+    private static string Describe(GAGroundAction action) =>
+        action.wait ? "Wait" : action.bombard ? $"Bombard {action.sector?.name}" : $"{action.mission} {action.sector?.name}";
+
+    private static string Describe(GAFleetAction action)
+    {
+        string where = action.target != null ? action.target.planetName : "";
+        switch (action.order)
+        {
+            case GAOrder.Detach: return $"Detach {action.preset} -> {where}";
+            case GAOrder.Merge: return $"Merge into {action.other?.gameObject.name} @ {where}";
+            case GAOrder.Transfer: return $"Hero to {action.other?.gameObject.name} @ {where}";
+            case GAOrder.Continue: return "Continue";
+            case GAOrder.Hold: return "Hold";
+            default: return $"{action.order} {where}";
+        }
+    }
+
+    private static string Describe(GABuildOption option)
+    {
+        string site = option.site != null ? $" @ {option.site.planetName}" : "";
+        switch (option.kind)
+        {
+            case GABuildKind.Save: return "Save credits";
+            case GABuildKind.Ship: return $"{option.ship?.name}{site}{(option.yardRank > 0 ? " (2nd yard)" : "")}";
+            case GABuildKind.GroundBuilding: return $"{GroundBuildings.Name(option.building)}{site}";
+            case GABuildKind.Regiment: return $"{option.regiment?.DisplayName}{site}";
+            case GABuildKind.Transport: return $"Transport for {option.fleet?.gameObject.name}";
+            case GABuildKind.Probe: return $"Probe {option.target?.planetName}";
+            default: return $"{option.kind}{site}";
+        }
+    }
+
     private double[] GroundFeatures(Planet planet, GAGroundAction action)
     {
         double[] c = new double[GAStrategistSpec.GroundWidth];
@@ -1124,6 +1241,7 @@ public partial class FactionBrain
         GAPick pick = gaPolicy.Choose(gaState, GADecision.Ground, GroundRows(planet, actions));
         if (pick == null) return GroundWar.AIGroundResult.Handled;
         if (gaTick != null) gaTick.Ground.Add(pick);
+        GAThinking.Note(faction, "Ground", planet.planetName, actions.Select(Describe).ToList(), pick.Distribution, pick.Action);
         GAGroundAction chosen = actions[pick.Action];
         if (chosen.wait) return GroundWar.AIGroundResult.Handled;
         if (chosen.bombard)
@@ -1244,6 +1362,7 @@ public partial class FactionBrain
                 if (picks >= GAStrategistSpec.MaxBuildPicks) break;
                 List<GABuildOption> options = Affordable(all, credits);
                 int chosen = options.FindIndex(o => TeacherBuildMatches(o, label, ship));
+                if (chosen < 0 && ship != null && label.StartsWith("Ship:")) chosen = options.FindIndex(o => o.kind == GABuildKind.Ship && o.ship.fleetRole == ship.fleetRole);
                 if (chosen < 0 && label.StartsWith("Spy Probe"))
                 {
                     GABuildOption probe = ProbeOption(SpyProbes.PlanetNamed(ProbeLabelTarget(label)));
@@ -1284,11 +1403,12 @@ public partial class FactionBrain
         switch (option.kind)
         {
             case GABuildKind.StationDemolish: return label.StartsWith("Demolish Station @ ") && option.site != null && label.EndsWith(option.site.planetName);
-            case GABuildKind.Ship: return ship != null && label.StartsWith("Ship:") && option.ship.fleetRole == ship.fleetRole;
+            case GABuildKind.Ship: return ship != null && label.StartsWith("Ship:") && option.ship == ship;
             case GABuildKind.TaxOffice: return label.StartsWith("Tax Office");
             case GABuildKind.Shipyard: return label.StartsWith("Shipyard @");
             case GABuildKind.YardUpgrade: return label.StartsWith("Upgrade @");
             case GABuildKind.Station: return label.StartsWith("Battle Station");
+            case GABuildKind.Minefield: return label.StartsWith("Minefield @ ") && option.site != null && label.EndsWith(option.site.planetName);
             case GABuildKind.Probe: return label.StartsWith("Spy Probe") && option.target != null && ProbeLabelTarget(label) == option.target.planetName;
             default: return false;
         }

@@ -42,7 +42,7 @@ public class EconomyManager : MonoBehaviour
         {
             if (planet.owner != null)
             {
-                float income = (Planet.BaseIncome + (planet.hasTaxOffice ? Planet.TaxOfficeIncome : 0)) * GroundCampaign.IncomeFactor(planet);
+                float income = planet.Income * GroundCampaign.IncomeFactor(planet);
                 GalacticState.Instance.AddCurrency(planet.owner, Mathf.RoundToInt(income));
             }
         }
@@ -56,7 +56,7 @@ public class EconomyManager : MonoBehaviour
             if (planet == null || planet.shipBuildQueue.Count == 0 || GroundWar.ProductionHalted(planet)) continue;
 
             ShipBuildOrder order = planet.shipBuildQueue[0];
-            order.remainingTime -= Time.deltaTime * GroundBuildings.ShipBuildSpeed(planet, order.ship);
+            order.remainingTime -= Time.deltaTime * GroundBuildings.ShipBuildSpeed(planet, order.ship) * (planet.special == PlanetSpecial.ForgeWorld ? Planet.ForgeBuildSpeed : 1f);
 
             if (order.remainingTime <= 0f)
             {

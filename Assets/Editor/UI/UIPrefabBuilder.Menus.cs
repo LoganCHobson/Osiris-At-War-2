@@ -129,6 +129,7 @@ public static partial class UIPrefabBuilder
         panel.masterVolume = UIBuild.SliderRow(audio, "Master Volume");
         panel.musicVolume = UIBuild.SliderRow(audio, "Music");
         panel.effectsVolume = UIBuild.SliderRow(audio, "Effects");
+        panel.voiceVolume = UIBuild.SliderRow(audio, "Voice");
 
         RectTransform display = Page(window, "Display");
         panel.displayPage = display.gameObject;

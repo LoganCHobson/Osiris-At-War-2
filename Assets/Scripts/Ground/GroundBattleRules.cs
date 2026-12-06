@@ -10,14 +10,18 @@ public interface IGroundTarget
     void TakeDamage(float amount, GroundRole source);
 }
 
-public enum GroundStrike { Lance, BombingRun, Bombardment }
+public enum GroundStrike { Lance, BombingRun, Bombardment, Strafe }
 
 public static class GroundBattleRules
 {
     public const int Attacker = 0;
     public const int Defender = 1;
     public const int Neutral = 2;
-    public static int InitialWave = 3;
+    public const int DefaultInitialWave = 3;
+    public static int InitialWave = DefaultInitialWave;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => InitialWave = DefaultInitialWave;
     public const float StartRequisition = 120f;
     public const float BaseIncome = 1f;
     public const float IncomePerPoint = 1.6f;
@@ -45,6 +49,14 @@ public static class GroundBattleRules
     public const float BombingRunAltitude = 24f;
     public const float BombingRunFall = 1.1f;
     public const float BombingRunDamage = 420f;
+    public const float StrafeCooldown = 40f;
+    public const float StrafeLength = 48f;
+    public const float StrafeWidth = 3.5f;
+    public const float StrafeDuration = 1.6f;
+    public const int StrafeHits = 20;
+    public const float StrafeDamage = 90f;
+    public const float AntiAirPerSite = 0.25f;
+    public const float AntiAirCap = 0.6f;
     public const float BombardmentCooldown = 120f;
     public const float BombardmentRadius = 22f;
     public const float BombardmentDuration = 8f;
@@ -85,6 +97,10 @@ public static class GroundBattleRules
     public const float GarrisonProtection = 0.7f;
     public const float CarrierProtection = 0.9f;
     public const float EjectDamage = 0.3f;
+    public const int BunkerCapacity = 2;
+    public const float StructureGarrisonProtection = 0.8f;
+    public const float FlushChance = 0.45f;
+    public const float FlushDamage = 0.15f;
     public const float CoverHealth = 600f;
     public const float HeavyCoverHealth = 1400f;
     public const int LiquidArea = 4;
@@ -95,6 +111,7 @@ public static class GroundBattleRules
     public static float StrikeCooldown(GroundStrike strike) => strike switch
     {
         GroundStrike.BombingRun => BombingRunCooldown,
+        GroundStrike.Strafe => StrafeCooldown,
         GroundStrike.Bombardment => BombardmentCooldown,
         _ => OrbitalStrikeCooldown
     };
@@ -102,9 +119,14 @@ public static class GroundBattleRules
     public static string StrikeName(GroundStrike strike) => strike switch
     {
         GroundStrike.BombingRun => "Bombing run",
+        GroundStrike.Strafe => "Strafing run",
         GroundStrike.Bombardment => "Orbital bombardment",
         _ => "Orbital strike"
     };
+
+    public static bool IsAirRun(GroundStrike strike) => strike == GroundStrike.BombingRun || strike == GroundStrike.Strafe;
+
+    public static float RunLength(GroundStrike strike) => strike == GroundStrike.Strafe ? StrafeLength : BombingRunLength;
 
     public static float ReinforceCost(GroundUnitToken token) =>
         token == null ? 0f : ReinforceBaseCost + token.Power * ReinforceCostPerPower;

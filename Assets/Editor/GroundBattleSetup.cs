@@ -991,7 +991,7 @@ public static partial class GroundWarSetup
             reserves.iconPrefab = BuildReserveIcon();
         }
 
-        RectTransform support = HudCard("SupportCard", battle, new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(660f, 132f), false);
+        RectTransform support = HudCard("SupportCard", battle, new Vector2(1f, 0f), new Vector2(-18f, 18f), new Vector2(860f, 132f), false);
         RectTransform supportHead = Anchored("Header", support, new Vector2(0f, 1f), Vector2.one, new Vector2(14f, -28f), new Vector2(-14f, -6f));
         TMP_Text supportTitle = Label(supportHead, "Text", "COMMAND & FLEET SUPPORT", 11f, HudMuted, TextAlignmentOptions.MidlineLeft);
         supportTitle.characterSpacing = 6f;
@@ -999,6 +999,7 @@ public static partial class GroundWarSetup
         Strip(supportRow, 8f);
         hud.strikeButton = HudButton(supportRow, "OrbitalStrike", "Orbital strike", 14f, out hud.strikeLabel, out hud.strikeFill);
         hud.bombingButton = HudButton(supportRow, "BombingRun", "Bombing run", 14f, out hud.bombingLabel, out hud.bombingFill);
+        hud.strafeButton = HudButton(supportRow, "Strafe", "Strafing run", 14f, out hud.strafeLabel, out hud.strafeFill);
         hud.bombardButton = HudButton(supportRow, "Bombardment", "Bombardment", 14f, out hud.bombardLabel, out hud.bombardFill);
     }
 

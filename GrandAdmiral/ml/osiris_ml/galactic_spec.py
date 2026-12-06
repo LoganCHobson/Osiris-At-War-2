@@ -1,5 +1,5 @@
-GALACTIC_SCHEMA = 2
-CAMPAIGN_RECORD_SCHEMA = 2
+GALACTIC_SCHEMA = 3
+CAMPAIGN_RECORD_SCHEMA = 3
 
 FEATURES = (
     "log_power_ratio",
@@ -32,6 +32,15 @@ FEATURES = (
     "enemy_fleets_seen",
     "ground_contested",
     "sieges",
+    "threat_line",
+    "threat_screen",
+    "threat_carrier",
+    "threat_fighter",
+    "threat_interceptor",
+    "threat_bomber",
+    "threat_known",
+    "era",
+    "heroes_alive",
 )
 N_FEATURES = len(FEATURES)
 
@@ -55,6 +64,18 @@ FLEET_FEATURES = tuple(f"order_{o}" for o in FLEET_ORDERS) + (
     "threat_here",
     "target_has_yard",
     "target_neutral",
+    "order_transfer",
+    "hero_aboard",
+    "hero_rank",
+    "hero_buff",
+    "other_power",
+    "other_busy",
+    "preset_raiders",
+    "preset_half",
+    "preset_craft",
+    "preset_line",
+    "detach_share",
+    "detach_counter",
 )
 
 BUILD_KINDS = ("save", "ship", "shipyard", "yard_upgrade", "station", "station_demolish", "tax_office",
@@ -81,6 +102,14 @@ BUILD_FEATURES = tuple(f"kind_{k}" for k in BUILD_KINDS) + tuple(f"role_{r}" for
     "armies_ready",
     "intel_age",
     "hops",
+    "kind_minefield",
+    "tier",
+    "build_time",
+    "counter_score",
+    "site_attacks",
+    "site_attack_power",
+    "site_minefield",
+    "yard_rank",
 )
 
 MISSIONS = ("wait", "assault", "raid", "sabotage", "rescue", "rescue_commander", "purge", "bombard")
@@ -102,7 +131,7 @@ WIDTHS = {"fleet": len(FLEET_FEATURES), "build": len(BUILD_FEATURES), "ground": 
 RECORD_KEYS = {"fleet": "f", "build": "b", "ground": "g"}
 
 MAX_FLEETS_PER_TICK = 8
-MAX_CANDIDATES = {"fleet": 10, "build": 32, "ground": 12}
+MAX_CANDIDATES = {"fleet": 14, "build": 48, "ground": 12}
 MAX_BUILD_PICKS = 6
 MAX_GROUND_PICKS = 4
 MAX_TICKS = 20

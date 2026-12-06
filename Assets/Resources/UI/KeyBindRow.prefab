@@ -250,7 +250,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::LabelledButtonRow
   title: {fileID: 7768633653604888013}
   button: {fileID: 2343782857952536979}
---- !u!1 &7491229050389048913
+--- !u!1 &5020099022663984445
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -258,9 +258,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1857202425875401950}
-  - component: {fileID: 6946041631257367156}
-  - component: {fileID: 8294129468271125135}
+  - component: {fileID: 2654526469172880031}
+  - component: {fileID: 8870058944267751438}
+  - component: {fileID: 3436592460694342353}
   m_Layer: 0
   m_Name: Text
   m_TagString: Untagged
@@ -268,13 +268,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!224 &1857202425875401950
+--- !u!224 &2654526469172880031
 RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7491229050389048913}
+  m_GameObject: {fileID: 5020099022663984445}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -287,21 +287,21 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &6946041631257367156
+--- !u!222 &8870058944267751438
 CanvasRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7491229050389048913}
+  m_GameObject: {fileID: 5020099022663984445}
   m_CullTransparentMesh: 1
---- !u!114 &8294129468271125135
+--- !u!114 &3436592460694342353
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7491229050389048913}
+  m_GameObject: {fileID: 5020099022663984445}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
@@ -420,7 +420,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1857202425875401950}
+  - {fileID: 2654526469172880031}
   m_Father: {fileID: 3786357528636666531}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
@@ -544,4 +544,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PillButtonView
   button: {fileID: 5515118324893102869}
   background: {fileID: 3178371438663830597}
-  label: {fileID: 8294129468271125135}
+  label: {fileID: 3436592460694342353}

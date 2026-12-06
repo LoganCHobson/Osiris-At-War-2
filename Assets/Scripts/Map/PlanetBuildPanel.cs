@@ -21,6 +21,7 @@ public class PlanetBuildPanel : MonoBehaviour
     public BuildStructureRow taxOfficeRow;
     public BuildStructureRow shipyardRow;
     public BuildStructureRow battleStationRow;
+    public BuildStructureRow minefieldRow;
     public GameObject groundList;
     public BuildStructureRow regionsRow;
     public BuildStructureRow garrisonRow;
@@ -88,6 +89,7 @@ public class PlanetBuildPanel : MonoBehaviour
             if (currentPlanet != null && currentPlanet.hasBattleStation) DemolishBattleStation();
             else BuildBattleStation();
         });
+        if (minefieldRow != null) minefieldRow.button.onClick.AddListener(LayMines);
         regionsRow.button.onClick.AddListener(ViewGround);
         garrisonRow.button.onClick.AddListener(LiftGarrison);
         orbitRow.button.onClick.AddListener(LandTransports);
@@ -375,6 +377,23 @@ public class PlanetBuildPanel : MonoBehaviour
             mine ? (limit ? $"Limit reached ({p.owner.maxBattleStations})" : "Defends in battle") : Seen(p.hasBattleStation, "Built"),
             p.hasBattleStation ? $"DEMOLISH +${Planet.BattleStationRefund}" : p.pendingStation && mine ? $"BUILDING {MapText.RealTime(p.constructionRemaining)}" : limit ? "LIMIT" : $"BUILD ${Planet.BattleStationCost}",
             mine && (p.hasBattleStation || (!limit && !p.UnderConstruction && credits >= Planet.BattleStationCost)), false);
+
+        if (minefieldRow != null)
+        {
+            bool full = p.minefieldLevel >= Planet.MaxMinefield;
+            minefieldRow.Set(mine,
+                mine ? (p.minefieldLevel == 0 ? "Mines in orbit damage enemy ships" : $"Level {p.minefieldLevel} of {Planet.MaxMinefield}") : known ? (p.minefieldLevel > 0 ? $"Level {p.minefieldLevel}" : "None seen") : "Unknown",
+                full ? "MAX" : $"{(p.minefieldLevel == 0 ? "LAY" : "ADD")} ${Planet.MinefieldCost}",
+                mine && !full && credits >= Planet.MinefieldCost, full);
+        }
+    }
+
+    private void LayMines()
+    {
+        Planet p = currentPlanet;
+        if (p == null || p.minefieldLevel >= Planet.MaxMinefield || !TrySpend(Planet.MinefieldCost)) return;
+        p.minefieldLevel++;
+        Refresh();
     }
 
     private void RefreshGroundRows(bool mine, bool known)
@@ -536,7 +555,7 @@ public class PlanetBuildPanel : MonoBehaviour
         regimentCards.Clear();
         shownRoster = Builder;
 
-        IEnumerable<Ship> roster = Builder != null ? Builder.roster.Where(s => s != null) : Enumerable.Empty<Ship>();
+        IEnumerable<Ship> roster = Builder != null ? Builder.Buildable : Enumerable.Empty<Ship>();
         List<Ship> ships = roster.OrderBy(s => (int)ShipInfo.CategoryOf(s)).ThenByDescending(s => s.cost).ToList();
         foreach (Ship ship in ships)
         {

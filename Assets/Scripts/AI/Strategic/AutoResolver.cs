@@ -12,7 +12,11 @@ using UnityEngine;
 // how exposed it is - screened carriers sit at the back and rarely die.
 public static class AutoResolver
 {
-    public const float RollVariance = 0.25f;
+    public const float RollVariance = 0.45f;
+    public const float WipeoutChance = 0.35f;
+    public const float WipeoutPerOdds = 0.2f;
+    public const float MaxWipeoutChance = 0.85f;
+    public const float MinLossSwing = 0.5f, MaxLossSwing = 1.6f;
     // Winner's losses = this x loser strength squared / winner strength.
     public const float WinnerLossScale = 0.45f;
 
@@ -49,6 +53,8 @@ public static class AutoResolver
         /* Bomber      */                    { 1.7f, 0.4f,  1.7f,   0.4f,   0.3f,     0.5f,  1.7f },
         /* Defense     */                    { 1.0f, 1.0f,  1.0f,   1.5f,   1.5f,     1.5f,  1.0f },
     };
+
+    public static float Effectiveness(FleetRole attacker, FleetRole target) => Counter[(int)attacker, (int)target];
 
     private struct Force
     {
@@ -124,6 +130,8 @@ public static class AutoResolver
             {
                 planet.hasCapitalShipyard = false;
                 planet.hasBattleStation = false;
+                if (planet.StargateActive) planet.DisableStargate();
+                planet.minefieldLevel = Mathf.Max(0, planet.minefieldLevel - 1);
             }
         }
         else
@@ -217,7 +225,7 @@ public static class AutoResolver
     private static float ApplyWinnerLosses(List<ShipEntry> roster, List<Force> enemy, float winnerRoll, float loserRoll,
         float share = 1f)
     {
-        float damage = share * WinnerLossScale * loserRoll * loserRoll / Mathf.Max(winnerRoll, 1f);
+        float damage = share * WinnerLossScale * loserRoll * loserRoll / Mathf.Max(winnerRoll, 1f) * Random.Range(MinLossSwing, MaxLossSwing);
         return ApplyLosses(roster, enemy, damage);
     }
 
@@ -227,7 +235,19 @@ public static class AutoResolver
     // has somewhere to go is settled by GalacticFleet.RetreatFrom: with no route home it's destroyed there.
     private static bool CanEscape(GalacticFleet loser, float winnerRoll, float loserRoll)
     {
-        return RetreatsEnabled && loser != null && loser.CanRetreat && winnerRoll < loserRoll * RoutRatio;
+        return Escapes(loser != null && loser.CanRetreat, winnerRoll, loserRoll);
+    }
+
+    public static float WipeoutOdds(float winnerRoll, float loserRoll)
+    {
+        float margin = winnerRoll / Mathf.Max(loserRoll, 1f);
+        return Mathf.Clamp(WipeoutChance + (margin - 1f) * WipeoutPerOdds, WipeoutChance, MaxWipeoutChance);
+    }
+
+    private static bool Escapes(bool canRetreat, float winnerRoll, float loserRoll)
+    {
+        if (!RetreatsEnabled || !canRetreat || winnerRoll >= loserRoll * RoutRatio) return false;
+        return Random.value >= WipeoutOdds(winnerRoll, loserRoll);
     }
 
     // Share of a retreating fleet's strength lost pulling out: RetreatLossShare at even odds, more the worse
@@ -242,7 +262,7 @@ public static class AutoResolver
 
     private static float ApplyRetreatLosses(List<ShipEntry> roster, List<Force> enemy, float winnerRoll, float loserRoll, bool avanti)
     {
-        float damage = Strength.Of(roster) * RetreatLossFraction(winnerRoll, loserRoll, avanti);
+        float damage = Strength.Of(roster) * RetreatLossFraction(winnerRoll, loserRoll, avanti) * Random.Range(MinLossSwing, MaxLossSwing);
         return ApplyLosses(roster, enemy, damage);
     }
 
@@ -337,6 +357,8 @@ public static class AutoResolver
     public class Forecast
     {
         public float attackerWinChance;
+        public float attackerWipeout;
+        public float defenderWipeout;
         // Average ships lost per class (by display name), for each side.
         public readonly Dictionary<string, float> attackerLosses = new Dictionary<string, float>();
         public readonly Dictionary<string, float> defenderLosses = new Dictionary<string, float>();
@@ -355,8 +377,6 @@ public static class AutoResolver
         float attackEffective = Effective(attackers, defenders);
         float defendEffective = Effective(defenders, attackers);
         bool attackerAvanti = IsAvantiRoster(attacker), defenderAvanti = IsAvantiRoster(defender);
-        attackerCanRetreat &= RetreatsEnabled;
-        defenderCanRetreat &= RetreatsEnabled;
 
         int wins = 0;
         for (int i = 0; i < samples; i++)
@@ -370,7 +390,8 @@ public static class AutoResolver
             List<ShipEntry> defenderCopy = defender.Where(s => s != null).ToList();
             if (attackerWon)
             {
-                bool escapes = defenderCanRetreat && defenderCopy.Count > 0 && attackerRoll < defenderRoll * RoutRatio;
+                bool escapes = defenderCopy.Count > 0 && Escapes(defenderCanRetreat, attackerRoll, defenderRoll);
+                if (!escapes && defenderCopy.Count > 0) forecast.defenderWipeout++;
                 ApplyWinnerLosses(attackerCopy, defenders, attackerRoll, defenderRoll, escapes ? RetreatWinnerShare : 1f);
                 if (escapes) ApplyRetreatLosses(defenderCopy, attackers, attackerRoll, defenderRoll, defenderAvanti);
                 Tally(forecast.attackerLosses, attacker, attackerCopy);
@@ -378,7 +399,8 @@ public static class AutoResolver
             }
             else
             {
-                bool escapes = attackerCanRetreat && defenderRoll < attackerRoll * RoutRatio;
+                bool escapes = Escapes(attackerCanRetreat, defenderRoll, attackerRoll);
+                if (!escapes) forecast.attackerWipeout++;
                 ApplyWinnerLosses(defenderCopy, attackers, defenderRoll, attackerRoll, escapes ? RetreatWinnerShare : 1f);
                 if (escapes) ApplyRetreatLosses(attackerCopy, defenders, defenderRoll, attackerRoll, attackerAvanti);
                 Tally(forecast.defenderLosses, defender, defenderCopy);
@@ -387,6 +409,8 @@ public static class AutoResolver
         }
 
         forecast.attackerWinChance = wins / (float)samples;
+        forecast.attackerWipeout /= samples;
+        forecast.defenderWipeout /= samples;
         foreach (string key in forecast.attackerLosses.Keys.ToList()) forecast.attackerLosses[key] /= samples;
         foreach (string key in forecast.defenderLosses.Keys.ToList()) forecast.defenderLosses[key] /= samples;
         return forecast;

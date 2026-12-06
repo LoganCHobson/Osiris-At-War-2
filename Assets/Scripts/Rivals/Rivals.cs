@@ -8,7 +8,14 @@ using UnityEngine;
 // (shown by TransmissionPanel), and the rivals dossier (RivalsPanel) shows it to the player.
 public static class Rivals
 {
-    public enum Tendency { Carriers, HeavyLine, Screens, Retreats, Aggressive, Outnumbers }
+    public enum Tendency { Carriers, HeavyLine, Screens, Retreats, Aggressive, Outnumbers, StrikeCraft, Autoresolves, Staging }
+
+    [System.Serializable]
+    public class Origin
+    {
+        public string planet;
+        public int count;
+    }
 
     [System.Serializable]
     public class Dossier
@@ -22,6 +29,9 @@ public static class Rivals
         public int observed;
         public float carrierShare, lineShare, screenShare; // the player's fleet, by combat power
         public float powerRatio;                            // player's power / the admiral's
+        public float fighterShare, interceptorShare, bomberShare;
+        public int autoresolved;
+        public List<Origin> origins = new List<Origin>();
         public string lastLine;
     }
 
@@ -70,6 +80,9 @@ public static class Rivals
         }
         if (d.battles >= 2) Add(found, Tendency.Retreats, d.youRetreated / (float)d.battles, 0.3f);
         if (d.battles >= 3) Add(found, Tendency.Aggressive, d.youAttacked / (float)d.battles, 0.75f);
+        if (d.observed >= 2) Add(found, Tendency.StrikeCraft, (d.fighterShare + d.interceptorShare + d.bomberShare) / d.observed, 0.25f);
+        if (d.battles >= 3) Add(found, Tendency.Autoresolves, d.autoresolved / (float)d.battles, 0.6f);
+        if (d.youAttacked >= 3 && TopOrigin(d) is Origin top) Add(found, Tendency.Staging, top.count / (float)d.youAttacked, 0.5f);
         return found.OrderByDescending(f => f.strength).Select(f => f.tendency).ToList();
     }
 
@@ -86,6 +99,9 @@ public static class Rivals
         Tendency.Retreats => "You pull out when a battle turns",
         Tendency.Aggressive => "You are nearly always the attacker",
         Tendency.Outnumbers => "You bring bigger fleets than theirs",
+        Tendency.StrikeCraft => "You lean on fighter and bomber wings",
+        Tendency.Autoresolves => "You let your admirals fight for you",
+        Tendency.Staging => "You strike from the same world again and again",
         _ => tendency.ToString()
     };
 
@@ -120,6 +136,50 @@ public static class Rivals
 
     // A fought campaign battle, from the context the battle scene filled in. Returns the admiral and
     // their parting line, or (null, null) if the player didn't fight one of the warlords.
+    public static Origin TopOrigin(Dossier d) => d?.origins == null || d.origins.Count == 0 ? null : d.origins.OrderByDescending(o => o.count).First();
+
+    public static Dossier For(Faction faction)
+    {
+        RivalAdmiral rival = RivalAdmiral.For(faction);
+        return rival != null && dossiers.TryGetValue(rival.faction, out Dossier d) ? d : null;
+    }
+
+    public static float Confidence(Dossier d) => d == null ? 0f : Mathf.Clamp01(d.observed / 4f);
+
+    public static float RoleShare(Dossier d, FleetRole role)
+    {
+        if (d == null || d.observed == 0) return 0f;
+        float sum = role switch
+        {
+            FleetRole.Line => d.lineShare,
+            FleetRole.Screen => d.screenShare,
+            FleetRole.Carrier => d.carrierShare,
+            FleetRole.Fighter => d.fighterShare,
+            FleetRole.Interceptor => d.interceptorShare,
+            FleetRole.Bomber => d.bomberShare,
+            _ => 0f
+        };
+        return sum / d.observed;
+    }
+
+    public static Planet FavouriteStaging(Faction faction)
+    {
+        Dossier d = For(faction);
+        if (d == null || d.youAttacked < 3) return null;
+        Origin top = TopOrigin(d);
+        if (top == null || top.count / (float)d.youAttacked < 0.4f) return null;
+        return Planet.All.FirstOrDefault(p => p != null && p.planetName == top.planet);
+    }
+
+    private static void NoteOrigin(Dossier d, string planet)
+    {
+        if (string.IsNullOrEmpty(planet)) return;
+        d.origins ??= new List<Origin>();
+        Origin origin = d.origins.Find(o => o.planet == planet);
+        if (origin == null) d.origins.Add(origin = new Origin { planet = planet });
+        origin.count++;
+    }
+
     public static (RivalAdmiral rival, string line) RecordBattle(BattleContext context)
     {
         if (context == null || !context.hasPendingBattle || context.isSkirmish) return (null, null);
@@ -135,6 +195,7 @@ public static class Rivals
         bool playerFled = playerAttacker ? context.attackerRetreated : context.defenderRetreated;
         bool theyFled = playerAttacker ? context.defenderRetreated : context.attackerRetreated;
         Count(d, playerWon, playerFled, theyFled, playerAttacker);
+        if (playerAttacker) NoteOrigin(d, context.attackerOrigin);
 
         List<ShipEntry> fleet = playerAttacker ? context.attackerStartRoster : context.defenderStartRoster;
         float total = fleet.Where(s => s != null).Sum(s => s.combatPower);
@@ -144,6 +205,9 @@ public static class Rivals
             d.carrierShare += Share(fleet, FleetRole.Carrier, total);
             d.lineShare += Share(fleet, FleetRole.Line, total);
             d.screenShare += Share(fleet, FleetRole.Screen, total);
+            d.fighterShare += Share(fleet, FleetRole.Fighter, total);
+            d.interceptorShare += Share(fleet, FleetRole.Interceptor, total);
+            d.bomberShare += Share(fleet, FleetRole.Bomber, total);
             float theirs = playerAttacker ? context.defenderStartPower : context.attackerStartPower;
             float ours = playerAttacker ? context.attackerStartPower : context.defenderStartPower;
             d.powerRatio += theirs > 0f ? Mathf.Min(ours / theirs, 5f) : 1f;
@@ -156,12 +220,14 @@ public static class Rivals
     }
 
     // An autoresolved battle: only the result is known.
-    public static (RivalAdmiral rival, string line) RecordAutoresolve(Faction enemy, bool playerWon, bool playerAttacked)
+    public static (RivalAdmiral rival, string line) RecordAutoresolve(Faction enemy, bool playerWon, bool playerAttacked, string origin = null)
     {
         RivalAdmiral rival = RivalAdmiral.For(enemy);
         if (rival == null) return (null, null);
         Dossier d = Of(rival);
         Count(d, playerWon, false, false, playerAttacked);
+        d.autoresolved++;
+        if (playerAttacked) NoteOrigin(d, origin);
         string line = playerWon ? Pick(rival.lostBattle) : Pick(rival.wonBattle);
         d.lastLine = line;
         return (rival, line);

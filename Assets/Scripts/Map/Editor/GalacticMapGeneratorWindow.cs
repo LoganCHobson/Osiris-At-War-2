@@ -559,6 +559,8 @@ public class GalacticMapGeneratorWindow : EditorWindow
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
     }
 
+    private const double SpecialChance = 0.12;
+
     private void AssignAppearances(Planet[] planets, System.Random random)
     {
         foreach (Planet planet in planets)
@@ -571,6 +573,7 @@ public class GalacticMapGeneratorWindow : EditorWindow
             if (!varyPlanetSize) planet.appearance.size = 1f;
             planet.transform.localScale = Vector3.one * planet.appearance.size;
             planet.hasGroundBattles = archetype != PlanetArchetype.GasGiant;
+            planet.special = random.NextDouble() < SpecialChance ? (PlanetSpecial)(1 + random.Next(System.Enum.GetValues(typeof(PlanetSpecial)).Length - 1)) : PlanetSpecial.None;
 
             PlanetVisual visual = planet.GetComponent<PlanetVisual>();
             if (visual == null) visual = Undo.AddComponent<PlanetVisual>(planet.gameObject);

@@ -53,6 +53,8 @@ public static class GalacticVisibility
             if (neighbor != null)
             {
                 result.Add(neighbor);
+                if (planet.special == PlanetSpecial.Relay && planet.owner != null)
+                    foreach (Planet far in neighbor.connections) if (far != null) result.Add(far);
             }
         }
     }

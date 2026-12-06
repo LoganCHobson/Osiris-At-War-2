@@ -33,13 +33,14 @@ public class UnitHealthManager : MonoBehaviour
     public bool isAttackerSide;
     public bool isShipyardBonus;
     public bool isBattleStation;
+    public bool isStargate;
     public int battleToken = -1;
 
     public const int FreeUnitToken = -2;
     public bool IsFreeUnit => battleToken == FreeUnitToken;
 
     public bool IsDead => dead;
-    public bool IsDefense => isShipyardBonus || isBattleStation;
+    public bool IsDefense => isShipyardBonus || isBattleStation || isStargate;
 
     public void Configure(Ship ship, bool attackerSide)
     {
@@ -142,7 +143,11 @@ public class UnitHealthManager : MonoBehaviour
             DamageLedger.Died(this);
             onDie.Invoke();
 
-            if (isShipyardBonus)
+            if (isStargate)
+            {
+                BattleContext.Instance?.ReportStargateDisabled();
+            }
+            else if (isShipyardBonus)
             {
                 BattleContext.Instance?.ReportShipyardDestroyed();
             }

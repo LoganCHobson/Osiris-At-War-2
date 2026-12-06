@@ -49,6 +49,23 @@ public class ObjectiveStructure : MonoBehaviour, IGroundTarget
         if (rubble != null) rubble.SetActive(true);
     }
 
+    public void MakeGarrison()
+    {
+        int capacity = kind switch
+        {
+            ObjectiveKind.Headquarters => 3,
+            ObjectiveKind.Crane => 1,
+            ObjectiveKind.LandingPad or ObjectiveKind.Camp => 0,
+            _ => 2
+        };
+        if (capacity == 0 || GetComponent<GroundGarrison>() != null) return;
+        GroundGarrison garrison = gameObject.AddComponent<GroundGarrison>();
+        garrison.capacity = capacity;
+        garrison.protection = GroundBattleRules.StructureGarrisonProtection;
+        garrison.firePorts = true;
+        garrison.enterRadius = radius + 2f;
+    }
+
     public void Mark(bool on)
     {
         marked = on;
@@ -61,6 +78,12 @@ public class ObjectiveStructure : MonoBehaviour, IGroundTarget
         health -= amount;
         if (health > 0f) return;
         health = 0f;
+        GroundGarrison garrison = GetComponent<GroundGarrison>();
+        if (garrison != null)
+        {
+            garrison.EjectAll(GroundBattleRules.EjectDamage);
+            garrison.enabled = false;
+        }
         if (intact != null) intact.SetActive(false);
         if (rubble != null) rubble.SetActive(true);
         if (marker != null) marker.SetActive(false);

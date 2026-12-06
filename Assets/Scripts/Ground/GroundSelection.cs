@@ -259,11 +259,11 @@ public class GroundSelection : MonoBehaviour
             return;
         }
 
-        if (PendingStrike == GroundStrike.BombingRun)
+        if (GroundBattleRules.IsAirRun(PendingStrike))
         {
             if (!aiming)
             {
-                if (hasPoint) ShowLine(point, GroundBattleManager.BombingEnd(point, point + cam.transform.forward));
+                if (hasPoint) ShowLine(point, GroundBattleManager.RunEnd(point, point + cam.transform.forward, GroundBattleRules.RunLength(PendingStrike)));
                 if (Input.GetMouseButtonDown(0) && !overUi && hasPoint)
                 {
                     aiming = true;
@@ -271,11 +271,11 @@ public class GroundSelection : MonoBehaviour
                 }
                 return;
             }
-            if (hasPoint) ShowLine(aimStart, GroundBattleManager.BombingEnd(aimStart, point));
+            if (hasPoint) ShowLine(aimStart, GroundBattleManager.RunEnd(aimStart, point, GroundBattleRules.RunLength(PendingStrike)));
             if (Input.GetMouseButtonUp(0))
             {
                 Vector3 toward = hasPoint && GroundBattleRules.FlatDistance(point, aimStart) > 2f ? point : aimStart + cam.transform.forward;
-                battle.CallStrike(battle.PlayerSide, GroundStrike.BombingRun, aimStart, toward);
+                battle.CallStrike(battle.PlayerSide, PendingStrike, aimStart, toward);
                 CancelTargeting();
             }
             return;

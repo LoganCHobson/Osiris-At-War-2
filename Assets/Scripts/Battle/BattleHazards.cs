@@ -115,6 +115,8 @@ public class BattleHazards : MonoBehaviour
             float radius = Mathf.Lerp(90f, 140f, Next());
             if (TryPlace(radius, out Vector2 spot)) AddZone(Kind.IonStorm, spot, radius);
         }
+
+        if (context != null && !skirmish && context.defenderMinefield > 0) BattleMinefield.Lay(transform, context.defenderMinefield, attacker, defender, random);
     }
 
     private void AddZone(Kind kind, Vector2 centre, float radius)
