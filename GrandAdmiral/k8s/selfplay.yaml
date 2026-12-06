@@ -67,7 +67,7 @@ spec:
       containers:
         - name: selfplay
           image: ubuntu:24.04
-          command: [/player/osiris-selfplay]
+          command: [sh, -c, 'while /player/osiris-selfplay "$@"; do :; done', selfplay]
           args:
             - -batchmode
             - -nographics

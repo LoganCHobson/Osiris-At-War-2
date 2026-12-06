@@ -129,19 +129,82 @@ class Collector:
 
             # Self-play arena: Grand Admiral vs Admiral, per model version.
             arena = GaugeMetricFamily("ga_arena", "Self-play results per model version", labels=["version", "result"])
-            for version, games, wins, draws in conn.execute(
-                    select(a.version, func.sum(a.games), func.sum(a.wins), func.sum(a.draws)).group_by(a.version)):
-                arena.add_metric([str(version), "games"], games or 0)
-                arena.add_metric([str(version), "wins"], wins or 0)
-                arena.add_metric([str(version), "draws"], draws or 0)
-                arena.add_metric([str(version), "losses"], (games or 0) - (wins or 0) - (draws or 0))
+            galactic_arena = GaugeMetricFamily("ga_galactic_arena", "Galactic self-play results per model version",
+                                               labels=["version", "result"])
+            for version, opponent, games, wins, draws in conn.execute(
+                    select(a.version, a.opponent, func.sum(a.games), func.sum(a.wins), func.sum(a.draws))
+                    .group_by(a.version, a.opponent)):
+                family = galactic_arena if opponent == "galactic" else arena
+                family.add_metric([str(version), "games"], games or 0)
+                family.add_metric([str(version), "wins"], wins or 0)
+                family.add_metric([str(version), "draws"], draws or 0)
+                family.add_metric([str(version), "losses"], (games or 0) - (wins or 0) - (draws or 0))
             yield arena
+            yield galactic_arena
+
+            yield from self._campaigns(conn)
 
             # Recent battles in detail, from their payloads. Streamed in small batches: a self-play payload
             # carries every decision's features, and 2000 of them at once (230 MB of JSON) ran the exporter out of memory.
             rows = conn.execute(select(b.install_id, b.payload).order_by(b.id.desc()).limit(RECENT)
                                 .execution_options(stream_results=True, yield_per=PAYLOAD_BATCH))
             yield from self._recent(rows)
+
+    def _campaigns(self, conn):
+        c, m = storage.campaigns.c, storage.models.c
+        total = GaugeMetricFamily("ga_campaigns", "Galactic campaign segments stored", labels=["status", "kind"])
+        for status, teacher, n in conn.execute(select(c.status, c.teacher, func.count()).group_by(c.status, c.teacher)):
+            total.add_metric([status, "teacher" if teacher else "network"], n)
+        yield total
+
+        recent = GaugeMetricFamily("ga_campaigns_received", "Campaign segments received in the last window",
+                                   labels=["window", "kind"])
+        for window, seconds in (("1h", 3600), ("24h", 86400)):
+            since = storage.now() - dt.timedelta(seconds=seconds)
+            per = Counter()
+            for teacher, n in conn.execute(select(c.teacher, func.count()).where(c.received_at >= since).group_by(c.teacher)):
+                per["teacher" if teacher else "network"] += n
+            for kind in ("teacher", "network"):
+                recent.add_metric([window, kind], per[kind])
+        yield recent
+
+        gate = GaugeMetricFamily("ga_galactic_gate", "The newest galactic network's training numbers", labels=["metric"])
+        kl = GaugeMetricFamily("ga_galactic_gate_kl", "The newest galactic network's step size per decision (KL)",
+                               labels=["head"])
+        canary = GaugeMetricFamily("ga_galactic_canary", "The newest galactic network's canary scores", labels=["canary"])
+        agreement = GaugeMetricFamily("ga_galactic_agreement", "How often the bootstrap network copies Admiral",
+                                      labels=["head", "split"])
+        for version, status, report in conn.execute(
+                select(m.version, m.status, m.report).where(m.report.isnot(None)).order_by(m.version.desc()).limit(50)):
+            try:
+                report = json.loads(report)
+            except ValueError:
+                continue
+            section = report.get("galactic") or report.get("galactic_bootstrap")
+            if not isinstance(section, dict):
+                continue
+            body = section.get("gate") or section.get("distill") or {}
+            metrics = body.get("metrics") or {}
+            gate.add_metric(["version"], version)
+            gate.add_metric(["released"], 1 if status == "released" else 0)
+            gate.add_metric(["bootstrap"], 1 if "galactic_bootstrap" in report else 0)
+            if isinstance(section.get("pool"), (int, float)):
+                gate.add_metric(["pool"], section["pool"])
+            for key in ("improvement", "improvement_lower", "improvement_upper", "segments"):
+                if isinstance(metrics.get(key), (int, float)):
+                    gate.add_metric([key], metrics[key])
+            for head, value in (metrics.get("kl") or {}).items():
+                kl.add_metric([head], value)
+            for name, value in (metrics.get("canary") or {}).items():
+                canary.add_metric([name], value)
+            for split, key in (("train", "train_agreement"), ("holdout", "holdout_agreement")):
+                for head, value in (metrics.get(key) or {}).items():
+                    agreement.add_metric([head, split], value)
+            break
+        yield gate
+        yield kl
+        yield canary
+        yield agreement
 
     def _recent(self, rows):
         durations = {"selfplay": [], "player": []}

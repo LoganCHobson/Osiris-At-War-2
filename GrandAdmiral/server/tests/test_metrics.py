@@ -55,3 +55,25 @@ def test_exports_battles_arena_models_and_orders(tmp_path):
 def test_a_broken_database_reports_down_instead_of_crashing(tmp_path):
     engine = storage.engine_for(f"sqlite:///{tmp_path / 'missing' / 'nope.db'}")
     assert "ga_metrics_db_up 0.0" in _scrape(engine)
+
+
+def test_exports_galactic_campaigns_and_training(tmp_path):
+    engine = _db(tmp_path)
+    with engine.begin() as conn:
+        for i, teacher in enumerate([True, True, True, False]):
+            conn.execute(storage.campaigns.insert().values(
+                campaign_id=f"c{i}", install_id="selfplay-1", network="selfplay-1", received_at=storage.now(),
+                model_version=1, opponent="ai", teacher=teacher, status="accepted" if i else "new", payload="{}"))
+        conn.execute(storage.arena.insert().values(received_at=storage.now(), install_id="selfplay-1", version=1,
+                                                   opponent="galactic", games=4, wins=3, draws=0))
+        conn.execute(storage.models.update().where(storage.models.c.version == 1).values(report=json.dumps(
+            {"galactic_bootstrap": {"pool": 3000, "distill": {"metrics": {
+                "holdout_agreement": {"fleet": 0.93}, "canary": {"press_weak_neighbour": 0.8}}}}})))
+    text = _scrape(engine)
+    assert 'ga_campaigns{kind="teacher",status="accepted"} 2.0' in text
+    assert 'ga_campaigns_received{kind="network",window="1h"} 1.0' in text
+    assert 'ga_galactic_arena{result="wins",version="1"} 3.0' in text
+    assert 'ga_arena{result="wins",version="1"} 12.0' in text
+    assert 'ga_galactic_gate{metric="bootstrap"} 1.0' in text
+    assert 'ga_galactic_agreement{head="fleet",split="holdout"} 0.93' in text
+    assert 'ga_galactic_canary{canary="press_weak_neighbour"} 0.8' in text
