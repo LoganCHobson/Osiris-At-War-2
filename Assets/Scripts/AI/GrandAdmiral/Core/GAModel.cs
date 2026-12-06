@@ -20,6 +20,8 @@ namespace Osiris.GrandAdmiral
         public int Version { get; private set; }
         public long CreatedUnix { get; private set; }
         public int Hidden { get; private set; }
+        public int Format { get; private set; }
+        public GANet Galactic { get; private set; }
 
         private double[] inMean, inStd, w1, b1, w2, b2;
         private readonly Dictionary<ushort, double> knobs = new Dictionary<ushort, double>();
@@ -33,13 +35,14 @@ namespace Osiris.GrandAdmiral
                     throw new GAFormatException("bad magic");
                 int format = reader.ReadUInt16();
                 int schema = reader.ReadUInt16();
-                if (format != GASpec.ModelFormat || schema != GASpec.FeatureSchema)
+                if ((format != GASpec.ModelFormat && format != GASpec.GalacticModelFormat) || schema != GASpec.FeatureSchema)
                     throw new GAFormatException($"unsupported format {format}/schema {schema}");
 
                 GAModel model = new GAModel
                 {
                     Version = (int)Math.Min(reader.ReadUInt32(), int.MaxValue),
-                    CreatedUnix = reader.ReadInt64()
+                    CreatedUnix = reader.ReadInt64(),
+                    Format = format
                 };
                 int nIn = reader.ReadUInt16();
                 int nHidden = reader.ReadUInt16();
@@ -52,7 +55,8 @@ namespace Osiris.GrandAdmiral
 
                 long floats = 2L * nIn + (long)nHidden * nIn + nHidden + (long)nOut * nHidden + nOut;
                 long expected = HeaderSize + floats * 4 + nKnobs * 6L;
-                if (data.Length != expected) throw new GAFormatException($"length {data.Length} != {expected}");
+                if (format == GASpec.ModelFormat && data.Length != expected) throw new GAFormatException($"length {data.Length} != {expected}");
+                if (format == GASpec.GalacticModelFormat && data.Length <= expected) throw new GAFormatException("missing galactic section");
 
                 model.Hidden = nHidden;
                 model.inMean = ReadFloats(reader, nIn);
@@ -72,6 +76,7 @@ namespace Osiris.GrandAdmiral
                     float value = reader.ReadSingle();
                     if (GASpec.IsKnown(id)) model.knobs[id] = GASpec.ClampKnob((GASpec.Knob)id, value);
                 }
+                if (format == GASpec.GalacticModelFormat) model.Galactic = GANet.Read(reader, data.Length - expected);
                 return model;
             }
         }

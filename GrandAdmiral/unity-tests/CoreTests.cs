@@ -486,3 +486,141 @@ public class RecordTests
         Assert.Contains("\"won\":false", record.ToJson());
     }
 }
+
+public class GalacticTests
+{
+    private static JsonElement G => Fixtures.Vectors.GetProperty("galactic");
+    private static GAModel Model() => GAModel.FromBytes(Fixtures.Bytes("model_galactic.bin"));
+    private static readonly GADecision[] Decisions = { GADecision.Fleet, GADecision.Build, GADecision.Ground };
+    private static readonly string[] Names = { "fleet", "build", "ground" };
+
+    [Fact]
+    public void SpecMatchesPython()
+    {
+        Assert.Equal(GAStrategistSpec.NFeatures, G.GetProperty("features").GetInt32());
+        int[] widths = G.GetProperty("widths").EnumerateArray().Select(v => v.GetInt32()).ToArray();
+        Assert.Equal(GAStrategistSpec.Widths, widths);
+    }
+
+    [Fact]
+    public void FormatOneHasNoGalacticNetwork()
+    {
+        Assert.Null(Fixtures.Model().Galactic);
+        Assert.Equal(GASpec.ModelFormat, Fixtures.Model().Format);
+    }
+
+    [Fact]
+    public void FormatTwoParsesAndMatchesPython()
+    {
+        GAModel model = Model();
+        Assert.Equal(GASpec.GalacticModelFormat, model.Format);
+        Assert.NotNull(model.Galactic);
+        Assert.Equal(G.GetProperty("version").GetInt32(), model.Version);
+        GAStrategistPolicy policy = new GAStrategistPolicy(model, 1);
+        Assert.Equal(G.GetProperty("temperature").GetDouble(), policy.Temperature, 6);
+        foreach (JsonElement c in G.GetProperty("cases").EnumerateArray())
+        {
+            GAStrategicState state = policy.Evaluate(Fixtures.Doubles(c.GetProperty("x")));
+            Assert.Equal(c.GetProperty("value").GetDouble(), state.Value, 9);
+            for (int d = 0; d < Decisions.Length; d++)
+            {
+                JsonElement dec = c.GetProperty("decisions").GetProperty(Names[d]);
+                double[][] cands = dec.GetProperty("c").EnumerateArray().Select(Fixtures.Doubles).ToArray();
+                double[] want = Fixtures.Doubles(dec.GetProperty("p"));
+                double[] got = policy.Distribution(state, Decisions[d], cands);
+                for (int i = 0; i < want.Length; i++) Assert.Equal(want[i], got[i], 9);
+                GAPick pick = policy.Choose(state, Decisions[d], cands);
+                Assert.Equal(pick.Distribution[pick.Action], pick.Probability);
+            }
+        }
+    }
+
+    [Fact]
+    public void SignedGalacticBundleVerifies()
+    {
+        GAModel model = GABundle.Load(Fixtures.Bytes("bundle_galactic.bin"), Fixtures.Keys());
+        Assert.NotNull(model.Galactic);
+    }
+
+    [Fact]
+    public void RejectsDamagedGalacticSection()
+    {
+        byte[] data = Fixtures.Bytes("model_galactic.bin");
+        Assert.Throws<GAFormatException>(() => GAModel.FromBytes(data.Take(data.Length - 4).ToArray()));
+        Assert.Throws<GAFormatException>(() => GAModel.FromBytes(data.Concat(new byte[4]).ToArray()));
+        byte[] battleOnly = Fixtures.Bytes("model.bin");
+        byte[] claimsTwo = (byte[])battleOnly.Clone();
+        claimsTwo[4] = 2;
+        Assert.Throws<GAFormatException>(() => GAModel.FromBytes(claimsTwo));
+    }
+
+    [Fact]
+    public void UnknownGalacticSchemaKeepsBattleModel()
+    {
+        byte[] data = (byte[])Fixtures.Bytes("model_galactic.bin").Clone();
+        int section = Fixtures.Bytes("model.bin").Length;
+        int at = IndexOf(data, new byte[] { (byte)'O', (byte)'G', (byte)'A', (byte)'G' });
+        Assert.True(at > 0);
+        data[at + 4] = 99;
+        GAModel model = GAModel.FromBytes(data);
+        Assert.Null(model.Galactic);
+        Assert.True(section > 0);
+    }
+
+    private static int IndexOf(byte[] data, byte[] pattern)
+    {
+        for (int i = 0; i + pattern.Length <= data.Length; i++)
+        {
+            bool match = true;
+            for (int j = 0; j < pattern.Length && match; j++) match = data[i + j] == pattern[j];
+            if (match) return i;
+        }
+        return -1;
+    }
+
+    [Fact]
+    public void WritesCampaignRecordsForPython()
+    {
+        GAModel model = Model();
+        GAStrategistPolicy policy = new GAStrategistPolicy(model, 5);
+        Random rng = new Random(3);
+        StringBuilder lines = new StringBuilder();
+        for (int r = 0; r < 6; r++)
+        {
+            bool teacher = r % 3 == 2;
+            GACampaignRecord record = new GACampaignRecord
+            {
+                ModelVersion = teacher ? 0 : model.Version, ClientVersion = "0.2.0", Teacher = teacher, VsPlayer = r % 2 == 0,
+                Temperature = policy.Temperature, Exploration = policy.Exploration, GameTime = 300 * r, Duration = 200,
+                StartValueShare = 0.3, EndValueShare = 0.3 + 0.02 * r, StartPowerShare = 0.4, EndPowerShare = 0.35,
+                Outcome = r == 5 ? "won" : "ongoing"
+            };
+            for (int t = 0; t < 12; t++)
+            {
+                double[] x = Enumerable.Range(0, GAStrategistSpec.NFeatures).Select(_ => rng.NextDouble() * 2 - 1).ToArray();
+                GAStrategicState state = policy.Evaluate(x);
+                GACampaignRecord.Tick tick = new GACampaignRecord.Tick { Time = t * 10, Features = state.Features };
+                for (int d = 0; d < Decisions.Length; d++)
+                {
+                    int count = d == 0 ? 3 : d == 1 ? 2 : 1;
+                    for (int k = 0; k < count; k++)
+                    {
+                        int n = 2 + rng.Next(GAStrategistSpec.MaxCandidates[d] - 1);
+                        double[][] cands = Enumerable.Range(0, n).Select(_ => Enumerable.Range(0, GAStrategistSpec.Widths[d])
+                            .Select(__ => rng.NextDouble() * 2 - 1).ToArray()).ToArray();
+                        GAPick pick = teacher ? GAStrategistPolicy.Teacher(Decisions[d], cands, rng.Next(n)) : policy.Choose(state, Decisions[d], cands);
+                        if (d == 0) tick.Fleets.Add(pick);
+                        else if (d == 1) tick.Builds.Add(pick);
+                        else tick.Ground = pick;
+                    }
+                }
+                record.Add(tick);
+            }
+            Assert.True(record.Uploadable);
+            lines.AppendLine(record.ToJson());
+        }
+        string outDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "out");
+        Directory.CreateDirectory(outDir);
+        File.WriteAllText(Path.Combine(outDir, "csharp_campaigns.jsonl"), lines.ToString());
+    }
+}

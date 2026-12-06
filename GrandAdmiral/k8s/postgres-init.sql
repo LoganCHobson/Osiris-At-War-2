@@ -31,6 +31,24 @@ CREATE INDEX IF NOT EXISTS ix_ga_battles_network ON ga_battles (network, receive
 CREATE INDEX IF NOT EXISTS ix_ga_battles_received_at ON ga_battles (received_at);
 CREATE INDEX IF NOT EXISTS ix_ga_battles_status ON ga_battles (status);
 
+CREATE TABLE IF NOT EXISTS ga_campaigns (
+    id             serial PRIMARY KEY,
+    campaign_id    varchar(36) NOT NULL UNIQUE,
+    install_id     varchar(36) NOT NULL,
+    network        varchar(32) NOT NULL,
+    received_at    timestamptz NOT NULL,
+    model_version  integer     NOT NULL,
+    opponent       varchar(8)  NOT NULL,
+    teacher        boolean     NOT NULL DEFAULT false,
+    status         varchar(10) NOT NULL DEFAULT 'new',
+    reason         text,
+    payload        text        NOT NULL CHECK (length(payload) <= 1200000)
+);
+CREATE INDEX IF NOT EXISTS ix_ga_campaigns_install_id ON ga_campaigns (install_id, received_at);
+CREATE INDEX IF NOT EXISTS ix_ga_campaigns_network ON ga_campaigns (network, received_at);
+CREATE INDEX IF NOT EXISTS ix_ga_campaigns_received_at ON ga_campaigns (received_at);
+CREATE INDEX IF NOT EXISTS ix_ga_campaigns_status ON ga_campaigns (status);
+
 CREATE TABLE IF NOT EXISTS ga_models (
     version     integer PRIMARY KEY,
     created_at  timestamptz NOT NULL,
@@ -69,6 +87,8 @@ GRANT USAGE ON SCHEMA public TO ga_api, ga_trainer, ga_metrics;
 GRANT SELECT, INSERT ON ga_installs TO ga_api;
 GRANT SELECT, INSERT ON ga_battles TO ga_api;
 GRANT USAGE ON SEQUENCE ga_battles_id_seq TO ga_api;
+GRANT SELECT, INSERT ON ga_campaigns TO ga_api;
+GRANT USAGE ON SEQUENCE ga_campaigns_id_seq TO ga_api;
 GRANT INSERT ON ga_arena TO ga_api;
 GRANT SELECT (id) ON ga_arena TO ga_api;  -- INSERT ... RETURNING id needs it (SQLAlchemy always asks)
 GRANT USAGE ON SEQUENCE ga_arena_id_seq TO ga_api;
@@ -76,6 +96,7 @@ GRANT SELECT ON ga_models TO ga_api;
 
 -- The trainer: judge battles, block installs, publish models, enforce retention.
 GRANT SELECT, UPDATE (status, reason), DELETE ON ga_battles TO ga_trainer;
+GRANT SELECT, UPDATE (status, reason), DELETE ON ga_campaigns TO ga_trainer;
 GRANT SELECT, UPDATE (blocked, blocked_reason) ON ga_installs TO ga_trainer;
 GRANT SELECT, INSERT, UPDATE (status) ON ga_models TO ga_trainer;
 GRANT SELECT, DELETE ON ga_arena TO ga_trainer;
@@ -83,6 +104,7 @@ GRANT SELECT, DELETE ON ga_arena TO ga_trainer;
 -- The metrics exporter (Prometheus): read-only, and never sees model weights or signatures.
 GRANT SELECT (id, created_at, network, blocked) ON ga_installs TO ga_metrics;
 GRANT SELECT ON ga_battles TO ga_metrics;
+GRANT SELECT (id, received_at, model_version, opponent, teacher, status) ON ga_campaigns TO ga_metrics;
 GRANT SELECT ON ga_arena TO ga_metrics;
 GRANT SELECT (version, created_at, status, report) ON ga_models TO ga_metrics;
 

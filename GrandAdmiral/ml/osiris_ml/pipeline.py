@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from sqlalchemy import and_, case, delete, func, select, update
 
-from . import bundle, dataset, gate, spec, storage, train
+from . import bundle, dataset, galactic_pipeline, gate, spec, storage, train
 from .model import Model
 from .records import BattleRecord
 
@@ -60,6 +60,8 @@ class RoundConfig:
     h2h_z: float = 1.2816               # one-sided 90%: the trial's lead must clear zero at this confidence
     training: train.TrainConfig = field(default_factory=train.TrainConfig)
     gating: gate.GateConfig = field(default_factory=gate.GateConfig)
+    galactic: galactic_pipeline.GalacticConfig = field(default_factory=galactic_pipeline.GalacticConfig)
+    train_battle: bool = True
 
 
 def _holdout(battle_id, share):
@@ -193,26 +195,26 @@ def current_versions(conn):
     return [v for (v,) in conn.execute(select(storage.models.c.version).where(storage.models.c.status == "released"))]
 
 
-def arena_for(conn, version):
+def arena_for(conn, version, opponent="admiral"):
     a = storage.arena.c
     row = conn.execute(select(func.sum(a.games), func.sum(a.wins), func.sum(a.draws))
-                       .where(and_(a.version == version, a.opponent == "admiral"))).one()
+                       .where(and_(a.version == version, a.opponent == opponent))).one()
     games, wins, draws = row
     if not games:
         return None
     return (wins + 0.5 * (draws or 0)) / games
 
 
-def arena_games(conn, version):
+def arena_games(conn, version, opponent="admiral"):
     a = storage.arena.c
-    return conn.execute(select(func.sum(a.games)).where(and_(a.version == version, a.opponent == "admiral"))).scalar() or 0
+    return conn.execute(select(func.sum(a.games)).where(and_(a.version == version, a.opponent == opponent))).scalar() or 0
 
 
-def arena_since(conn, version, since):
+def arena_since(conn, version, since, opponent="admiral"):
     """(games, score) against Admiral from `since` on; a draw counts half."""
     a = storage.arena.c
     games, wins, draws = conn.execute(select(func.sum(a.games), func.sum(a.wins), func.sum(a.draws))
-                                      .where(and_(a.version == version, a.opponent == "admiral",
+                                      .where(and_(a.version == version, a.opponent == opponent,
                                                   a.received_at >= since))).one()
     if not games:
         return 0, None
@@ -234,13 +236,36 @@ def head_to_head(trial_games, trial_score, release_games, release_score, cfg: Ro
     return None
 
 
-def _resolve_head_to_head(conn, current, trial, cfg: RoundConfig):
+def _galactic_verdict(conn, current, trial_model, trial, started, cfg: RoundConfig):
+    if trial_model is None or not galactic_pipeline.galactic_changed(current, trial_model):
+        return "promote", ""
+    tg, ts = arena_since(conn, trial, started, "galactic")
+    rg, rs = arena_since(conn, current.version, started, "galactic")
+    verdict = galactic_pipeline.arena_verdict(tg, ts or 0.0, rg, rs or 0.0, cfg.galactic)
+    return verdict, f"; galactic v{trial} {ts or 0:.3f} over {tg} vs {rs or 0:.3f} over {rg}"
+
+
+def _combine(battle, galactic):
+    if "fail" in (battle, galactic):
+        return "fail"
+    if battle is None or galactic is None:
+        return None
+    return "promote"
+
+
+def _judge_battle(current, trial_model):
+    return trial_model is None or galactic_pipeline.battle_changed(current, trial_model)         or not galactic_pipeline.galactic_changed(current, trial_model)
+
+
+def _resolve_head_to_head(conn, current, trial, cfg: RoundConfig, trial_model=None):
     m = storage.models.c
     started = conn.execute(select(m.created_at).where(m.version == trial)).scalar()
     tg, ts = arena_since(conn, trial, started)
     rg, rs = arena_since(conn, current.version, started)
-    verdict = head_to_head(tg, ts or 0.0, rg, rs or 0.0, cfg)
-    match = f"v{trial} {ts or 0:.3f} over {tg} games vs v{current.version} {rs or 0:.3f} over {rg}"
+    battle = head_to_head(tg, ts or 0.0, rg, rs or 0.0, cfg) if _judge_battle(current, trial_model) else "promote"
+    galactic, galactic_match = _galactic_verdict(conn, current, trial_model, trial, started, cfg)
+    verdict = _combine(battle, galactic)
+    match = f"v{trial} {ts or 0:.3f} over {tg} games vs v{current.version} {rs or 0:.3f} over {rg}{galactic_match}"
     if verdict is None:
         return True, f"trial {match}: still playing (need {cfg.h2h_min_games} each and a clear result)"
     conn.execute(update(storage.models).where(m.version == trial)
@@ -248,7 +273,7 @@ def _resolve_head_to_head(conn, current, trial, cfg: RoundConfig):
     return False, f"{'promoted' if verdict == 'promote' else 'failed'} trial {match}"
 
 
-def resolve_trial(conn, current, cfg: RoundConfig):
+def resolve_trial(conn, current, cfg: RoundConfig, models=None):
     """The pending trial's fate. Returns (still pending: bool, what happened) once self-play has played
     it enough: promoted to released if it wins at least as often against Admiral as the current
     release (within the arena tolerance), failed otherwise."""
@@ -256,11 +281,24 @@ def resolve_trial(conn, current, cfg: RoundConfig):
     trial = conn.execute(select(m.version).where(m.status == "trial").order_by(m.version.desc()).limit(1)).scalar()
     if trial is None:
         return False, None
+    trial_model = (models or {}).get(trial)
     if cfg.head_to_head:
-        return _resolve_head_to_head(conn, current, trial, cfg)
+        return _resolve_head_to_head(conn, current, trial, cfg, trial_model)
+    battle_only = _judge_battle(current, trial_model)
     games = arena_games(conn, trial)
-    if games < cfg.min_arena_games:
+    if battle_only and games < cfg.min_arena_games:
         return True, f"trial v{trial} awaiting self-play ({games}/{cfg.min_arena_games} games)"
+    if trial_model is not None and galactic_pipeline.galactic_changed(current, trial_model):
+        g_games = arena_games(conn, trial, "galactic")
+        if g_games < cfg.galactic.arena_min_games:
+            return True, f"trial v{trial} awaiting galactic self-play ({g_games}/{cfg.galactic.arena_min_games} games)"
+        g_trial, g_current = arena_for(conn, trial, "galactic"), arena_for(conn, current.version, "galactic")
+        if g_current is not None and g_trial < g_current - cfg.gating.arena_tolerance:
+            conn.execute(update(storage.models).where(m.version == trial).values(status="failed"))
+            return False, f"failed trial v{trial} (galactic self-play {g_trial:.2f} vs v{current.version} {g_current:.2f})"
+        if not battle_only:
+            conn.execute(update(storage.models).where(m.version == trial).values(status="released"))
+            return False, f"promoted trial v{trial} (galactic self-play {g_trial:.2f})"
     trial_score, current_score = arena_for(conn, trial), arena_for(conn, current.version)
     if current_score is None or trial_score >= current_score - cfg.gating.arena_tolerance:
         conn.execute(update(storage.models).where(m.version == trial).values(status="released"))
@@ -317,7 +355,9 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
             summary["reverted"] = reverted
         current = models[max(current_versions(conn))]
         summary["accepted"], summary["rejected"] = check_new(conn, models, cfg)
-        pending, trial = resolve_trial(conn, current, cfg)
+        summary["campaigns_accepted"], summary["campaigns_rejected"] = galactic_pipeline.check_new_campaigns(
+            conn, models, cfg.selfplay_installs, cfg.galactic)
+        pending, trial = resolve_trial(conn, current, cfg, models)
         if trial:
             summary["trial"] = trial
         current = models[max(current_versions(conn))]  # A promoted trial is now the release to train from.
@@ -329,6 +369,13 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
         with engine.begin() as conn:
             _retention(conn, cfg)
         return summary
+    if not cfg.train_battle:
+        summary["result"] = "galactic only"
+        with engine.begin() as conn:
+            _galactic_only(conn, current, models, summary, cfg, private_key, key_id)
+            _retention(conn, cfg)
+        log.info("round: %s", summary)
+        return summary
     if cfg.head_to_head:
         with engine.connect() as conn:
             fresh = conn.execute(select(func.count()).select_from(storage.battles).where(and_(
@@ -336,9 +383,10 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
         summary["fresh_battles"] = int(fresh)
         if fresh < cfg.min_fresh_battles:
             summary["result"] = f"waiting for fresh games on v{current.version} ({fresh}/{cfg.min_fresh_battles})"
-            log.info("round: %s", summary)
             with engine.begin() as conn:
+                _galactic_only(conn, current, models, summary, cfg, private_key, key_id)
                 _retention(conn, cfg)
+            log.info("round: %s", summary)
             return summary
     elif cfg.gating.require_arena and arena_games_for(engine, current.version) < cfg.min_arena_games:
         # A trial is judged against the release's own self-play record, so that has to exist first.
@@ -360,6 +408,7 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
 
         if len(train_records) < cfg.gating.min_battles * (1 - cfg.holdout_share):
             summary["result"] = "waiting for data"
+            _galactic_only(conn, current, models, summary, cfg, private_key, key_id)
             log.info("round: %s", summary)
             _retention(conn, cfg)
             return summary
@@ -368,8 +417,13 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
         train_ds = dataset.merge(train_records, weights[~held], consume=True)
         hold_ds = dataset.merge(hold_records, weights[held], consume=True)
         del records, train_records, hold_records
-        candidate = train.train(current, train_ds, cfg.training).rounded()
+        candidate = train.train(current, train_ds, cfg.training)
         del train_ds
+        galactic_net, summary["galactic"] = galactic_pipeline.improve(
+            conn, current, cfg.selfplay_installs, cfg.galactic, current.version if cfg.head_to_head else None)
+        if galactic_net is not None:
+            candidate.galactic = galactic_net
+        candidate = candidate.rounded()
         candidate.version = max(models) + 1
         latest = conn.execute(select(func.max(storage.models.c.version))).scalar() or 0
         candidate.version = max(candidate.version, latest + 1)
@@ -391,6 +445,8 @@ def run_round(engine, private_key, key_id, public_keys, cfg: RoundConfig = Round
         else:
             publish(conn, candidate, "rejected", report.to_dict())  # Unsigned: can never be served.
             summary["result"] = "candidate rejected: " + "; ".join(report.reasons)
+            if galactic_net is not None:
+                _publish_galactic(conn, current, galactic_net, summary, cfg, private_key, key_id)
         _retention(conn, cfg)
     log.info("round: %s", summary)
     return summary
@@ -401,7 +457,38 @@ def arena_games_for(engine, version):
         return arena_games(conn, version)
 
 
+def _publish_galactic(conn, current, net, summary, cfg: RoundConfig, private_key, key_id):
+    candidate = current.copy()
+    candidate.galactic = net
+    candidate = candidate.rounded()
+    latest = conn.execute(select(func.max(storage.models.c.version))).scalar() or 0
+    candidate.version = latest + 1
+    report = {"galactic": summary.get("galactic"), "sections": {"battle": False, "galactic": True}}
+    status = "trial" if cfg.gating.require_arena else "released"
+    publish(conn, candidate, status, report, private_key, key_id)
+    summary["galactic_result"] = f"{'trial' if status == 'trial' else 'released'} v{candidate.version} (galactic only)"
+    return candidate.version
+
+
+def _galactic_only(conn, current, models, summary, cfg: RoundConfig, private_key, key_id):
+    if current.galactic is None:
+        net, summary["galactic"] = galactic_pipeline.bootstrap_net(conn, cfg.galactic)
+        if net is not None:
+            candidate = current.copy()
+            candidate.galactic = net
+            candidate = candidate.rounded()
+            candidate.version = (conn.execute(select(func.max(storage.models.c.version))).scalar() or 0) + 1
+            publish(conn, candidate, "released", {"galactic_bootstrap": summary["galactic"]}, private_key, key_id)
+            summary["galactic_result"] = f"released v{candidate.version} (galactic bootstrap from Admiral)"
+        return
+    net, summary["galactic"] = galactic_pipeline.improve(
+        conn, current, cfg.selfplay_installs, cfg.galactic, current.version if cfg.head_to_head else None)
+    if net is not None:
+        _publish_galactic(conn, current, net, summary, cfg, private_key, key_id)
+
+
 def _retention(conn, cfg: RoundConfig):
+    galactic_pipeline.retention(conn, cfg.retention_days)
     cutoff = storage.now() - dt.timedelta(days=cfg.retention_days)
     conn.execute(delete(storage.battles).where(storage.battles.c.received_at < cutoff))
     conn.execute(delete(storage.arena).where(storage.arena.c.received_at < cutoff))

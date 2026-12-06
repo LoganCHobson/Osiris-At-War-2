@@ -117,6 +117,24 @@ public static class GrandAdmiral
         return true;
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public static bool UseUnsignedDevModel(string path)
+    {
+        try
+        {
+            GAModel incoming = GAModel.FromBytes(File.ReadAllBytes(path));
+            SetModel(incoming);
+            Debug.LogWarning($"[GrandAdmiral] Using UNSIGNED dev model v{incoming.Version} from {path}");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[GrandAdmiral] Dev model rejected: {e.Message}");
+            return false;
+        }
+    }
+#endif
+
     // After a Grand Admiral battle: learn from it locally, and queue it for the global model.
     public static void Complete(GARecord record, IReadOnlyList<GAAdaptation.Step> steps, bool learnLocally)
     {

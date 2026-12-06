@@ -9,6 +9,7 @@ namespace Osiris.GrandAdmiral
     {
         public const int FeatureSchema = 2;
         public const int ModelFormat = 1;
+        public const int GalacticModelFormat = 2;
         public const int BundleFormat = 1;
         public const int RecordSchema = 2;
 
@@ -80,10 +81,15 @@ namespace Osiris.GrandAdmiral
             RotateOutBelow = 14,
             RotateBackAbove = 15,
             PulseDepth = 16,
-            ScreenRadius = 17
+            ScreenRadius = 17,
+            StrategistTickSeconds = 18,
+            SegmentSeconds = 19,
+            FleetsPerTick = 20,
+            FleetCandidates = 21,
+            BuildPicks = 22
         }
 
-        public static bool IsKnown(ushort id) => id >= 1 && id <= 17;
+        public static bool IsKnown(ushort id) => id >= 1 && id <= 22;
 
         public static double KnobDefault(Knob knob)
         {
@@ -106,6 +112,11 @@ namespace Osiris.GrandAdmiral
                 case Knob.RotateBackAbove: return 0.7;
                 case Knob.PulseDepth: return 0.4;
                 case Knob.ScreenRadius: return 1.5;
+                case Knob.StrategistTickSeconds: return 10.0;
+                case Knob.SegmentSeconds: return 200.0;
+                case Knob.FleetsPerTick: return 8.0;
+                case Knob.FleetCandidates: return 8.0;
+                case Knob.BuildPicks: return 3.0;
                 default: throw new ArgumentOutOfRangeException(nameof(knob));
             }
         }
@@ -132,6 +143,11 @@ namespace Osiris.GrandAdmiral
                 case Knob.RotateBackAbove: lo = 0.4; hi = 0.95; break;
                 case Knob.PulseDepth: lo = 0.2; hi = 0.8; break;
                 case Knob.ScreenRadius: lo = 0.8; hi = 3.0; break;
+                case Knob.StrategistTickSeconds: lo = 5.0; hi = 60.0; break;
+                case Knob.SegmentSeconds: lo = 100.0; hi = 600.0; break;
+                case Knob.FleetsPerTick: lo = 1.0; hi = 8.0; break;
+                case Knob.FleetCandidates: lo = 2.0; hi = 8.0; break;
+                case Knob.BuildPicks: lo = 1.0; hi = 3.0; break;
                 default: throw new ArgumentOutOfRangeException(nameof(knob));
             }
             if (double.IsNaN(value)) return KnobDefault(knob);

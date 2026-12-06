@@ -1,10 +1,10 @@
 # Conductor: farm, then train, then farm again, so every game the farm plays is trained on.
 #
 # Every 6 hours it drains the self-play farm, runs a training round on the whole pool with the farm's
-# memory free, and starts the farm again. Draining wastes no games: each farm pod plays a run of 16
-# battles, uploads them and exits (then the Deployment restarts it). The conductor waits for each pod to
+# memory free, and starts the farm again. Draining wastes no games: each farm pod plays one galactic
+# campaign, uploads it and exits (then the Deployment restarts it). The conductor waits for each pod to
 # finish its run, marks that pod first in line to go (pod-deletion-cost) and drops the farm by one, so
-# no pod is ever stopped mid-battle. A pod still mid-run after DRAIN_MAX is stopped then (logged).
+# no pod is ever stopped mid-campaign. A pod still mid-run after DRAIN_MAX is stopped then (logged).
 #
 # The trainer itself keeps no Kubernetes access (it holds the signing key): the conductor starts it as a
 # Job from the suspended grand-admiral-trainer CronJob, which the updater keeps on the newest image.
@@ -55,7 +55,7 @@ data:
     set -eu
     D=deploy/grand-admiral-selfplay
     KEY=osiris.dev/farm-replicas
-    DRAIN_MAX=${DRAIN_MAX:-2400}   # seconds; a farm run is 16 battles, ~25 minutes
+    DRAIN_MAX=${DRAIN_MAX:-2400}   # seconds; a farm run is one galactic campaign
     log() { echo "$(date -u +%H:%M:%S) $*"; }
 
     # The farm's size before the pause, kept on the Deployment so a restart of this job (or the updater's

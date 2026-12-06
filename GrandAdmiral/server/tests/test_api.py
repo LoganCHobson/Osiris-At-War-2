@@ -363,3 +363,67 @@ def test_selfplay_credentials_are_stable_and_work(tmp_path, model, signing_key):
     app.state.settings.selfplay_installs = (first["install_id"],)
     result = {"version": 1, "opponent": "admiral", "games": 4, "wins": 3, "draws": 0}
     assert signed_post(client, "/v1/arena", first, result).status_code == 202
+
+
+# ---- galactic campaigns ----
+
+def campaign(version=1, teacher=False, **overrides):
+    from uuid import uuid4
+    from osiris_ml import galactic_spec as gspec
+    rows = [[0.0] * gspec.WIDTHS["fleet"] for _ in range(3)]
+    for i, row in enumerate(rows):
+        row[i] = 1.0
+    record = {
+        "schema": gspec.CAMPAIGN_RECORD_SCHEMA, "galactic_schema": gspec.GALACTIC_SCHEMA,
+        "campaign_id": str(uuid4()), "model_version": version, "client_version": "0.2.0", "teacher": teacher,
+        "opponent": "ai", "game_time": 100.0, "duration": 200.0, "start_value_share": 0.3,
+        "end_value_share": 0.35, "start_power_share": 0.4, "end_power_share": 0.4, "outcome": "ongoing",
+        "temperature": 1.0, "exploration": 0.0 if teacher else 0.05,
+        "ticks": [{"t": 0.0, "x": [0.0] * gspec.N_FEATURES, "f": [{"c": rows, "a": 1, "p": 1.0 if teacher else 0.4}], "b": []}],
+    }
+    record.update(overrides)
+    return record
+
+
+def test_campaign_upload_is_stored(api, model):
+    client, app = api
+    creds = register(client)
+    record = campaign()
+    assert signed_post(client, "/v1/campaigns", creds, record).status_code == 202
+    assert signed_post(client, "/v1/campaigns", creds, record).status_code == 200
+    with app.state.engine.connect() as conn:
+        row = conn.execute(select(storage.campaigns)).one()
+    assert row.campaign_id == record["campaign_id"] and row.status == "new" and not row.teacher
+
+
+def test_campaign_rejects_junk_and_unknown_models(api, model):
+    client, _ = api
+    creds = register(client)
+    assert signed_post(client, "/v1/campaigns", creds, campaign(version=99)).status_code == 422
+    assert signed_post(client, "/v1/campaigns", creds, campaign(duration=-1.0)).status_code == 422
+    bad = campaign()
+    bad["ticks"][0]["x"] = [50.0] * len(bad["ticks"][0]["x"])
+    assert signed_post(client, "/v1/campaigns", creds, bad).status_code == 422
+
+
+def test_teacher_campaigns_only_from_self_play(tmp_path, model, signing_key):
+    client, app = make_client(tmp_path, model, signing_key)
+    creds = register(client)
+    assert signed_post(client, "/v1/campaigns", creds, campaign(version=0, teacher=True)).status_code == 422
+    app.state.settings.selfplay_installs = (creds["install_id"],)
+    assert signed_post(client, "/v1/campaigns", creds, campaign(version=0, teacher=True)).status_code == 202
+
+
+def test_campaign_upload_limit(tmp_path, model, signing_key):
+    client, _ = make_client(tmp_path, model, signing_key, campaigns_per_hour=2)
+    creds = register(client)
+    codes = [signed_post(client, "/v1/campaigns", creds, campaign()).status_code for _ in range(4)]
+    assert codes == [202, 202, 429, 429]
+
+
+def test_galactic_arena_results(tmp_path, model, signing_key):
+    client, app = make_client(tmp_path, model, signing_key)
+    creds = register(client)
+    app.state.settings.selfplay_installs = (creds["install_id"],)
+    result = {"version": 1, "opponent": "galactic", "games": 1, "wins": 1, "draws": 0}
+    assert signed_post(client, "/v1/arena", creds, result).status_code == 202

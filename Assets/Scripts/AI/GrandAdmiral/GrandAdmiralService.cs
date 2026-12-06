@@ -42,31 +42,41 @@ public class GrandAdmiralService : MonoBehaviour
         instance = go.AddComponent<GrandAdmiralService>();
     }
 
-    private static string Outbox
+    private const int MaxCampaignOutbox = 60;
+
+    private static readonly (string folder, string path, int cap)[] Outboxes =
     {
-        get
-        {
-            string folder = Path.Combine(GrandAdmiral.Folder, "outbox");
-            Directory.CreateDirectory(folder);
-            return folder;
-        }
+        ("outbox", "/v1/battles", MaxOutbox),
+        ("outbox-campaigns", "/v1/campaigns", MaxCampaignOutbox)
+    };
+
+    private static string OutboxFolder(string name)
+    {
+        string folder = Path.Combine(GrandAdmiral.Folder, name);
+        Directory.CreateDirectory(folder);
+        return folder;
     }
 
-    public static void Enqueue(GARecord record)
+    public static void Enqueue(GARecord record) => Queue(Outboxes[0], record.BattleId, record.ToJson());
+
+    public static void EnqueueCampaign(GACampaignRecord record) => Queue(Outboxes[1], record.CampaignId, record.ToJson());
+
+    private static void Queue((string folder, string path, int cap) outbox, string id, string json)
     {
         try
         {
-            string[] queued = Directory.GetFiles(Outbox, "*.json");
-            if (queued.Length >= MaxOutbox)
+            string folder = OutboxFolder(outbox.folder);
+            string[] queued = Directory.GetFiles(folder, "*.json");
+            if (queued.Length >= outbox.cap)
             {
                 Array.Sort(queued, (a, b) => File.GetCreationTimeUtc(a).CompareTo(File.GetCreationTimeUtc(b)));
-                for (int i = 0; i <= queued.Length - MaxOutbox; i++) File.Delete(queued[i]);
+                for (int i = 0; i <= queued.Length - outbox.cap; i++) File.Delete(queued[i]);
             }
-            File.WriteAllText(Path.Combine(Outbox, record.BattleId + ".json"), record.ToJson());
+            File.WriteAllText(Path.Combine(folder, id + ".json"), json);
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[GrandAdmiral] Couldn't queue battle: {e.Message}");
+            Debug.LogWarning($"[GrandAdmiral] Couldn't queue {outbox.path}: {e.Message}");
             return;
         }
         Ensure();
@@ -154,7 +164,22 @@ public class GrandAdmiralService : MonoBehaviour
         flushing = true;
         try
         {
-            string[] files = Directory.GetFiles(Outbox, "*.json");
+            foreach ((string folder, string path, int cap) outbox in Outboxes)
+            {
+                if (blocked) break;
+                yield return FlushFolder(OutboxFolder(outbox.folder), outbox.path);
+            }
+        }
+        finally
+        {
+            flushing = false;
+        }
+    }
+
+    private IEnumerator FlushFolder(string folder, string path)
+    {
+        {
+            string[] files = Directory.GetFiles(folder, "*.json");
             Array.Sort(files, (a, b) => File.GetCreationTimeUtc(a).CompareTo(File.GetCreationTimeUtc(b)));
             foreach (string file in files)
             {
@@ -164,7 +189,7 @@ public class GrandAdmiralService : MonoBehaviour
                 catch { continue; }
 
                 long code = 0;
-                yield return SignedPost("/v1/battles", body, c => code = c);
+                yield return SignedPost(path, body, c => code = c);
                 if (code == 200 || code == 202 || code == 413 || code == 422)
                 {
                     TryDelete(file); // Delivered, or the server will never take it: either way, done.
@@ -179,10 +204,6 @@ public class GrandAdmiralService : MonoBehaviour
                     break; // Offline, rate limited or server trouble: try again later.
                 }
             }
-        }
-        finally
-        {
-            flushing = false;
         }
     }
 

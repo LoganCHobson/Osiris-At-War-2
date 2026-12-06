@@ -827,18 +827,53 @@ public static class GroundWar
                 string key = planet.planetName + "|" + faction.name;
                 if (nextAssaultAt.TryGetValue(key, out float at) && clock < at) continue;
 
+                if (StrategistGround != null)
+                {
+                    AIGroundResult result = StrategistGround(planet, faction);
+                    if (result == AIGroundResult.LiveBattle) return;
+                    if (result == AIGroundResult.Handled)
+                    {
+                        nextAssaultAt[key] = clock + AIAssaultCooldown;
+                        continue;
+                    }
+                }
+
                 Sector target = ChooseTarget(planet, faction);
                 if (target == null)
                 {
                     if (TryAIMission(planet, faction)) nextAssaultAt[key] = clock + AIAssaultCooldown * 2f;
+                    else TeacherGround?.Invoke(planet, faction, null, GroundMission.Assault);
                     continue;
                 }
+                TeacherGround?.Invoke(planet, faction, target, GroundMission.Assault);
                 nextAssaultAt[key] = clock + AIAssaultCooldown;
                 if (PromptPlayer && Strength.IsPlayer(target.owner) && GroundAssaultPrompt.Request(planet, target, faction)) continue;
                 if (FightLive != null && FightLive(planet, target, faction) && GroundBattleLauncher.CanLaunch(planet, target, faction, out _) && GroundBattleLauncher.Launch(planet, target, faction, FightLiveViewer ?? faction)) return;
                 Assault(planet, target, faction);
             }
         }
+    }
+
+    public enum AIGroundResult { NotHandled, Handled, LiveBattle }
+
+    public static Func<Planet, Faction, AIGroundResult> StrategistGround = FactionBrain.StrategistGround;
+    public static Action<Planet, Faction, Sector, GroundMission> TeacherGround = FactionBrain.TeacherGround;
+
+    public static bool AIMayLaunch(Sector sector, GroundMission mission) =>
+        mission == GroundMission.Assault || !(PromptPlayer && Strength.IsPlayer(sector.owner));
+
+    public static AIGroundResult LaunchAI(Planet planet, Sector target, Faction faction, GroundMission mission, int slot)
+    {
+        if (planet == null || target == null || !GroundMissions.Available(planet, target, faction, mission, out _)) return AIGroundResult.Handled;
+        if (mission != GroundMission.Assault)
+        {
+            if (AIMayLaunch(target, mission)) GroundMissions.AutoResolve(planet, target, faction, mission, slot);
+            return AIGroundResult.Handled;
+        }
+        if (PromptPlayer && Strength.IsPlayer(target.owner) && GroundAssaultPrompt.Request(planet, target, faction)) return AIGroundResult.Handled;
+        if (FightLive != null && FightLive(planet, target, faction) && GroundBattleLauncher.CanLaunch(planet, target, faction, out _) && GroundBattleLauncher.Launch(planet, target, faction, FightLiveViewer ?? faction)) return AIGroundResult.LiveBattle;
+        Assault(planet, target, faction);
+        return AIGroundResult.Handled;
     }
 
     private static bool TryAIMission(Planet planet, Faction faction)
@@ -851,7 +886,8 @@ public static class GroundWar
                 if (mission == GroundMission.Sabotage && sector.StructureCount == 0) continue;
                 if (!GroundMissions.Available(planet, sector, faction, mission, out _)) continue;
                 if (GroundMissions.Odds(planet, sector, faction, mission) < AIAssaultOdds) continue;
-                if (PromptPlayer && Strength.IsPlayer(sector.owner)) continue;
+                if (!AIMayLaunch(sector, mission)) continue;
+                TeacherGround?.Invoke(planet, faction, sector, mission);
                 GroundMissions.AutoResolve(planet, sector, faction, mission);
                 return true;
             }

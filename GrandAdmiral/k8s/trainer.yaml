@@ -45,6 +45,7 @@ spec:
                 - name: GA_SELFPLAY_INSTALLS
                   valueFrom: { configMapKeyRef: { name: grand-admiral-config, key: selfplay-installs } }
                 - { name: GA_REQUIRE_ARENA, value: "true" }   # New models must win in self-play before players get them.
+                - { name: GA_TRAIN_BATTLE, value: "false" }   # The farm plays galactic campaigns only: train the galactic network.
                 - name: GA_MIN_CLIENT_VERSION
                   valueFrom: { configMapKeyRef: { name: grand-admiral-config, key: min-client-version, optional: true } }
               securityContext:

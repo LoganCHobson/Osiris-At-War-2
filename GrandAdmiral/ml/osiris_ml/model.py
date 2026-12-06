@@ -18,6 +18,7 @@ import time
 import numpy as np
 
 from . import spec
+from .galactic_model import GalacticNet
 
 MAGIC = b"OGAM"
 _HEADER = struct.Struct("<4sHHIqHHHHH")
@@ -41,6 +42,7 @@ class Model:
         self.w2 = rng.normal(0.0, 0.1 / np.sqrt(n_hidden), (spec.N_OUT, n_hidden))
         self.b2 = np.zeros(spec.N_OUT)
         self.knobs = {kid: default for kid, (_, default, _, _) in spec.KNOBS.items()}
+        self.galactic = None
         if knobs:
             for name, value in knobs.items():
                 kid = spec.KNOB_IDS[name]
@@ -70,6 +72,7 @@ class Model:
         for name in self.PARAM_NAMES:
             setattr(clone, name, getattr(self, name).copy())
         clone.knobs = dict(self.knobs)
+        clone.galactic = self.galactic.copy() if self.galactic is not None else None
         return clone
 
     # ---- forward / backward ----
@@ -99,12 +102,15 @@ class Model:
 
     def to_bytes(self):
         n_hidden = self.n_hidden
-        parts = [_HEADER.pack(MAGIC, spec.MODEL_FORMAT, spec.FEATURE_SCHEMA, self.version, self.created,
+        fmt = spec.GALACTIC_MODEL_FORMAT if getattr(self, "galactic", None) is not None else spec.MODEL_FORMAT
+        parts = [_HEADER.pack(MAGIC, fmt, spec.FEATURE_SCHEMA, self.version, self.created,
                               spec.N_FEATURES, n_hidden, spec.N_OUT, spec.N_CONTACT, len(self.knobs))]
         for array in (self.in_mean, self.in_std, self.w1, self.b1, self.w2, self.b2):
             parts.append(np.asarray(array, dtype="<f4").tobytes(order="C"))
         for kid in sorted(self.knobs):
             parts.append(struct.pack("<Hf", kid, self.knobs[kid]))
+        if fmt == spec.GALACTIC_MODEL_FORMAT:
+            parts.append(self.galactic.to_bytes())
         return b"".join(parts)
 
     @classmethod
@@ -114,7 +120,7 @@ class Model:
         magic, fmt, schema, version, created, n_in, n_hidden, n_out, n_contact, n_knobs = _HEADER.unpack_from(data)
         if magic != MAGIC:
             raise ModelFormatError("bad magic")
-        if fmt != spec.MODEL_FORMAT or schema != spec.FEATURE_SCHEMA:
+        if fmt not in (spec.MODEL_FORMAT, spec.GALACTIC_MODEL_FORMAT) or schema != spec.FEATURE_SCHEMA:
             raise ModelFormatError(f"unsupported format {fmt}/schema {schema}")
         if n_in != spec.N_FEATURES or n_out != spec.N_OUT or n_contact != spec.N_CONTACT:
             raise ModelFormatError("shape does not match the feature schema")
@@ -123,8 +129,10 @@ class Model:
 
         floats = 2 * n_in + n_hidden * n_in + n_hidden + n_out * n_hidden + n_out
         expected = _HEADER.size + floats * 4 + n_knobs * 6
-        if len(data) != expected:
+        if fmt == spec.MODEL_FORMAT and len(data) != expected:
             raise ModelFormatError(f"length {len(data)} != {expected}")
+        if fmt == spec.GALACTIC_MODEL_FORMAT and len(data) <= expected:
+            raise ModelFormatError("missing galactic section")
 
         values = np.frombuffer(data, dtype="<f4", count=floats, offset=_HEADER.size).astype(np.float64)
         if not np.all(np.isfinite(values)):
@@ -156,6 +164,12 @@ class Model:
             kid, value = struct.unpack_from("<Hf", data, offset + i * 6)
             if kid in spec.KNOBS:  # Unknown knobs are ignored: a newer server may know more.
                 model.knobs[kid] = spec.clamp_knob(kid, value)
+        model.galactic = None
+        if fmt == spec.GALACTIC_MODEL_FORMAT:
+            try:
+                model.galactic = GalacticNet.from_bytes(data[expected:])
+            except ValueError as error:
+                raise ModelFormatError(str(error)) from error
         return model
 
     def rounded(self):

@@ -4,6 +4,7 @@
     GET  /v1/challenge                  start anonymous registration
     POST /v1/register                   finish it (proof of work) -> install id + token
     POST /v1/battles                    upload one battle record (signed)
+    POST /v1/campaigns                  upload one galactic campaign segment (signed)
     POST /v1/arena                      self-play results (self-play installs only)
     GET  /v1/model/latest?have=N        newest released model bundle, 204 if N is current
 
@@ -29,6 +30,7 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 
 from osiris_ml import storage
+from osiris_ml.campaign_records import CampaignRecord
 from osiris_ml.records import BattleRecord
 
 from . import security
@@ -42,6 +44,9 @@ class Settings:
     db_url: str
     pow_bits: int = 20
     max_body: int = 512 * 1024
+    max_campaign_body: int = 1024 * 1024
+    campaigns_per_hour: int = 60
+    campaigns_per_day_per_network: int = 800
     uploads_per_hour: int = 30
     uploads_per_day_per_network: int = 400
     registrations_per_day_per_network: int = 10
@@ -75,7 +80,7 @@ class RegisterBody(BaseModel):
 class ArenaBody(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: int = Field(ge=1, le=2**31)
-    opponent: str = Field(pattern=r"^(admiral|captain|cadet|grand_admiral)$")
+    opponent: str = Field(pattern=r"^(admiral|captain|cadet|grand_admiral|galactic)$")
     games: int = Field(ge=1, le=1000)
     wins: int = Field(ge=0, le=1000)
     draws: int = Field(ge=0, le=1000)
@@ -133,14 +138,15 @@ def create_app(settings: Settings = None):
         response.headers["Cache-Control"] = response.headers.get("Cache-Control", "no-store")
         return response
 
-    async def read_body(request: Request):
+    async def read_body(request: Request, limit=None):
+        limit = limit or settings.max_body
         declared = request.headers.get("content-length")
-        if declared is None or not declared.isdigit() or int(declared) > settings.max_body:
+        if declared is None or not declared.isdigit() or int(declared) > limit:
             return None
         chunks, size = [], 0
         async for chunk in request.stream():
             size += len(chunk)
-            if size > settings.max_body:
+            if size > limit:
                 return None
             chunks.append(chunk)
         return b"".join(chunks)
@@ -235,6 +241,55 @@ def create_app(settings: Settings = None):
                         battle_id=record.battle_id, install_id=install_id, network=network,
                         received_at=storage.now(), model_version=record.model_version,
                         opponent=record.opponent, status="new",
+                        payload=json.dumps(record.model_dump(by_alias=True), separators=(",", ":"))))
+            except IntegrityError:
+                return JSONResponse({"status": "duplicate"}, status_code=200)
+        return JSONResponse({"status": "queued"}, status_code=202)
+
+    @app.post("/v1/campaigns")
+    async def campaigns(request: Request):
+        body = await read_body(request, settings.max_campaign_body)
+        if body is None:
+            return _error(413, "too large")
+        with engine.begin() as conn:
+            install_id, failure = authenticate(request, body, conn)
+            if failure:
+                return failure
+            try:
+                record = CampaignRecord.model_validate_json(body)
+            except ValidationError as exc:
+                log.info("rejected campaign from %s: %s", install_id, exc.errors()[0].get("msg"))
+                return _error(422, "invalid campaign record")
+
+            trusted = install_id in settings.selfplay_installs
+            if record.teacher and not trusted:
+                return _error(422, "teacher records come from self-play only")
+            if not record.teacher:
+                statuses = ("released", "revoked", "trial") if trusted else ("released", "revoked")
+                known = conn.execute(select(storage.models.c.version).where(and_(
+                    storage.models.c.version == record.model_version,
+                    storage.models.c.status.in_(statuses)))).first()
+                if known is None:
+                    return _error(422, "unknown model version")
+
+            c = storage.campaigns.c
+            hour = storage.now() - dt.timedelta(hours=1)
+            if not trusted and conn.execute(select(func.count()).select_from(storage.campaigns).where(
+                    and_(c.install_id == install_id, c.received_at >= hour))).scalar() >= settings.campaigns_per_hour:
+                return _error(429, "upload limit reached")
+            network = security.network_hash(settings.server_key, client_ip(request))
+            day = storage.now() - dt.timedelta(days=1)
+            if not trusted and conn.execute(
+                    select(func.count()).select_from(storage.campaigns).where(
+                        and_(c.network == network, c.received_at >= day))).scalar() >= settings.campaigns_per_day_per_network:
+                return _error(429, "upload limit reached")
+
+            try:
+                with conn.begin_nested():
+                    conn.execute(storage.campaigns.insert().values(
+                        campaign_id=record.campaign_id, install_id=install_id, network=network,
+                        received_at=storage.now(), model_version=record.model_version,
+                        opponent=record.opponent, teacher=record.teacher, status="new",
                         payload=json.dumps(record.model_dump(by_alias=True), separators=(",", ":"))))
             except IntegrityError:
                 return JSONResponse({"status": "duplicate"}, status_code=200)

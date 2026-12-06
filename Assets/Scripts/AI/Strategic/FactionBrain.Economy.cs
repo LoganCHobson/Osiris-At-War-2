@@ -27,6 +27,7 @@ public partial class FactionBrain
         IncomePerMinute = (owned.Count * Planet.BaseIncome + CountTaxOffices() * Planet.TaxOfficeIncome) * 60f / TaxInterval();
 
         economyOptions.Clear();
+        economyDone.Clear();
         AddShipOptions();
         AddTaxOfficeOption();
         AddShipyardOption();
@@ -49,8 +50,10 @@ public partial class FactionBrain
             {
                 if (!GalacticState.Instance.TrySpend(faction, option.cost)) continue;
 
+                lastQueuedShip = null;
                 if (option.execute())
                 {
+                    economyDone.Add((option.label, lastQueuedShip));
                     currency -= option.cost;
                     actions++;
                     EconomyIntent = option.label;
@@ -361,6 +364,7 @@ public partial class FactionBrain
         }
 
         best.shipBuildQueue.Add(new ShipBuildOrder { ship = ship, remainingTime = faction.BuildTime(ship) });
+        lastQueuedShip = ship;
         return true;
     }
 

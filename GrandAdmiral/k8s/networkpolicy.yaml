@@ -32,7 +32,7 @@ spec:
     - from:
         - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: nginx-gateway } }
           podSelector: { matchLabels: { gateway.networking.k8s.io/gateway-name: home } }
-        - podSelector: { matchLabels: { app: grand-admiral-selfplay } }
+        - podSelector: { matchLabels: { farm: selfplay } }
       ports: [{ port: 8080 }]
   egress:
     - to: [{ podSelector: { matchLabels: { app: grand-admiral-db } } }]
@@ -65,13 +65,13 @@ spec:
     - to: [{ podSelector: { matchLabels: { app: grand-admiral-db } } }]
       ports: [{ port: 5432 }]
 ---
-# Self-play farm: the API and the player store, nothing else (a built player needs no licensing or GitHub).
+# Self-play farms (battle, galactic, teacher): the API and the player store, nothing else (a built player needs no licensing or GitHub).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: selfplay
 spec:
-  podSelector: { matchLabels: { app: grand-admiral-selfplay } }
+  podSelector: { matchLabels: { farm: selfplay } }
   policyTypes: [Ingress, Egress]
   egress:
     - to: [{ podSelector: { matchLabels: { app: grand-admiral-api } } }]
@@ -88,7 +88,7 @@ spec:
   podSelector: { matchLabels: { app: grand-admiral-player-store } }
   policyTypes: [Ingress, Egress]
   ingress:
-    - from: [{ podSelector: { matchLabels: { app: grand-admiral-selfplay } } }]
+    - from: [{ podSelector: { matchLabels: { farm: selfplay } } }]
       ports: [{ port: 8080 }]
 ---
 # Metrics exporter: scraped by Prometheus, reads the database.

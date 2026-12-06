@@ -14,7 +14,8 @@ import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "ml"))
 
-from osiris_ml import bundle, policy, spec  # noqa: E402
+from osiris_ml import bundle, galactic_policy, galactic_spec as gspec, policy, spec  # noqa: E402
+from osiris_ml.galactic_model import GalacticNet  # noqa: E402
 from osiris_ml.model import Model  # noqa: E402
 
 
@@ -77,7 +78,37 @@ def main(out):
                  "body": body.decode(), "signature": security.request_signature(token, "POST", "/v1/battles",
                                                                                 "1700000000", body)}
 
+    galactic_model = Model(n_hidden=16, version=8, seed=6, knobs={"temperature": 0.8, "exploration": 0.05})
+    galactic_model.galactic = GalacticNet(n_hidden=12, n_score=7, seed=11)
+    g = galactic_model.galactic
+    g.in_mean = rng.normal(0, 0.2, gspec.N_FEATURES)
+    g.in_std = rng.uniform(0.5, 2.0, gspec.N_FEATURES)
+    g.wv = rng.normal(0, 0.5, g.n_hidden)
+    g.bv = rng.normal(0, 0.3, 1)
+    for scorer in g.scorers.values():
+        scorer.v = rng.normal(0, 1.0, scorer.v.shape)
+    galactic_model = galactic_model.rounded()
+    (out / "model_galactic.bin").write_bytes(galactic_model.to_bytes())
+    (out / "bundle_galactic.bin").write_bytes(bundle.sign(galactic_model.to_bytes(), key, 3))
+    g = galactic_model.galactic
+    g_t, g_e = galactic_model.knob("temperature"), galactic_model.knob("exploration")
+    galactic_cases = []
+    for i in range(15):
+        x = np.round(rng.normal(0, 1.2, gspec.N_FEATURES), 4)
+        h, _ = g.trunk(x[None])
+        case = {"x": x.tolist(), "value": float(g.value(h)[0]), "decisions": {}}
+        for name in gspec.DECISIONS:
+            n = 2 + (i + len(name)) % (gspec.MAX_CANDIDATES[name] - 1)
+            cands = np.round(rng.normal(0, 1, (n, gspec.WIDTHS[name])), 4)
+            scores = galactic_policy.evaluate(g, x, name, cands)
+            case["decisions"][name] = {"c": cands.tolist(), "scores": scores.tolist(),
+                                       "p": galactic_policy.distribution(scores, g_t, g_e).tolist()}
+        galactic_cases.append(case)
+
     (out / "vectors.json").write_text(json.dumps({
+        "galactic": {"version": galactic_model.version, "temperature": g_t, "exploration": g_e,
+                     "widths": [gspec.WIDTHS[n] for n in gspec.DECISIONS], "features": gspec.N_FEATURES,
+                     "cases": galactic_cases},
         "hmac": hmac_case,
         "key_id": 3, "modulus": modulus, "exponent": exponent,
         "version": model.version, "hidden": model.n_hidden,

@@ -8,6 +8,7 @@ of misreading a new one.
 
 FEATURE_SCHEMA = 2
 MODEL_FORMAT = 1
+GALACTIC_MODEL_FORMAT = 2
 BUNDLE_FORMAT = 1
 RECORD_SCHEMA = 2
 
@@ -151,6 +152,11 @@ KNOBS = {
     15: ("rotate_back_above", 0.7, 0.4, 0.95),      # ...and that brings it back into the line
     16: ("pulse_depth", 0.4, 0.2, 0.8),             # how far the line steps back on a pulse, in our ranges
     17: ("screen_radius", 1.5, 0.8, 3.0),           # escorts' distance from the capital they guard, in spacings
+    18: ("strategist_tick_seconds", 10.0, 5.0, 60.0),
+    19: ("segment_seconds", 200.0, 100.0, 600.0),
+    20: ("fleets_per_tick", 8.0, 1.0, 8.0),
+    21: ("fleet_candidates", 8.0, 2.0, 8.0),
+    22: ("build_picks", 3.0, 1.0, 3.0),
 }
 KNOB_IDS = {name: kid for kid, (name, *_rest) in KNOBS.items()}
 

@@ -1,8 +1,10 @@
-# The self-play farm: headless Linux players (Assets/Editor/SelfPlayBuild.cs) fighting Grand Admiral
-# (always Avanti) against Admiral at equal cost, round after round. A built player needs no Unity
-# license, so the farm is limited only by spare CPU. Each pod plays a run of rounds, uploads its
-# battles and win rates as the trusted self-play install, exits and is restarted; every run asks the
-# API which model to play (a trial waiting to be proven, else the release).
+# The self-play farm: headless Linux players (Assets/Editor/SelfPlayBuild.cs) playing whole galactic
+# campaigns (Assets/Scripts/Dev/GalacticSelfPlay.cs), one per run, every faction on AI. Grand Admiral
+# commands the Avanti factions with the galactic network; while no released model has one yet, the run
+# plays Admiral and labels its decisions as teacher data for `osiris-ml distill-galactic`. Each run
+# uploads its campaign segments (and, with a network, one galactic arena result), exits and is
+# restarted; every run asks the API which model to play (a trial waiting to be proven, else the release).
+# Space battles are auto-resolved here: the battle network no longer gets farm games.
 #
 # It runs at the lowest priority and never preempts anything: whatever else needs the room gets it,
 # and self-play waits. Scale with `kubectl -n oawga-machine-learning scale deploy/grand-admiral-selfplay --replicas N`.
@@ -29,7 +31,7 @@ spec:
   strategy: { type: Recreate }
   template:
     metadata:
-      labels: { app: grand-admiral-selfplay }
+      labels: { app: grand-admiral-selfplay, farm: selfplay }
     spec:
       priorityClassName: grand-admiral-selfplay
       affinity:
@@ -70,11 +72,9 @@ spec:
           args:
             - -batchmode
             - -nographics
-            - -selfPlay
-            - -selfPlayRounds
-            - "4"   # 16 battles a run: short runs, and each round reports as it finishes
-            - -simSpeed
-            - "6"
+            - -galacticSelfPlay
+            - -galSpeed
+            - "20"
             - -gaServer
             - http://grand-admiral-api.oawga-machine-learning.svc.cluster.local:8080
             - -gaCredentials

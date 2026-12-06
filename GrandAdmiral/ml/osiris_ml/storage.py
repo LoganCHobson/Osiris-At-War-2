@@ -36,6 +36,21 @@ battles = Table(
     Column("payload", Text, nullable=False),
 )
 
+campaigns = Table(
+    "ga_campaigns", metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("campaign_id", String(36), nullable=False, unique=True),
+    Column("install_id", String(36), nullable=False, index=True),
+    Column("network", String(32), nullable=False, index=True),
+    Column("received_at", DateTime(timezone=True), nullable=False, index=True),
+    Column("model_version", Integer, nullable=False),
+    Column("opponent", String(8), nullable=False),
+    Column("teacher", Boolean, nullable=False, default=False),
+    Column("status", String(10), nullable=False, default="new", index=True),
+    Column("reason", Text),
+    Column("payload", Text, nullable=False),
+)
+
 models = Table(
     "ga_models", metadata,
     Column("version", Integer, primary_key=True, autoincrement=False),

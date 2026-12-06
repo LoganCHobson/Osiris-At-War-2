@@ -109,14 +109,28 @@ public partial class FactionBrain
 
         Perceive();
         UpdateRelations(elapsed);
+        Mode = ResolveMode();
 
-        if (IsEliminated) return;
+        if (IsEliminated)
+        {
+            FinishSegment("lost");
+            return;
+        }
 
         BuildShip = ChooseShip();
+        if (Mode == StrategistMode.Strategist)
+        {
+            StrategistThink();
+            return;
+        }
+
+        bool teach = Mode == StrategistMode.Teacher && StrategistTickDue;
+        if (teach) BeginTeacherTick();
         UpdateCampaigns();
         PlanMilitary();
         PlanEconomy();
         DispatchProbes(); // FactionBrain.Probes.cs
+        if (teach) EndTeacherTick();
     }
 
     public float Grievance(Faction other)

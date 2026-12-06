@@ -7,6 +7,7 @@ using UnityEngine;
 // needs no Unity license to run, so the cluster can run as many copies as it has room for.
 //   Unity -batchmode -quit -projectPath <clone> -executeMethod SelfPlayBuild.Build [-buildPath Builds/SelfPlay/osiris-selfplay]
 // Then run: osiris-selfplay -batchmode -nographics -selfPlay -selfPlayRounds 10 -gaServer <url> -gaCredentials <file>
+// or, for the galactic map: osiris-selfplay -batchmode -nographics -galacticSelfPlay [-teacher] -gaServer <url> -gaCredentials <file>
 // GrandAdmiral/tools/build-selfplay.ps1 does the build in its own clone and ships it to the cluster.
 public static class SelfPlayBuild
 {
@@ -17,7 +18,7 @@ public static class SelfPlayBuild
 
         BuildPlayerOptions options = new BuildPlayerOptions
         {
-            scenes = new[] { "Assets/Scenes/BattleScene.unity" },
+            scenes = new[] { "Assets/Scenes/BattleScene.unity", "Assets/Scenes/GalacticMap.unity" },
             locationPathName = Argument("-buildPath", "Builds/SelfPlay/osiris-selfplay"),
             target = BuildTarget.StandaloneLinux64,
             subtarget = (int)StandaloneBuildSubtarget.Server,

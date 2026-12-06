@@ -3,6 +3,7 @@
     osiris-ml keygen --out ga-signing-1.pem --key-id 1      # once; prints the C# trusted-key line
     osiris-ml bootstrap                                     # release v1 (Admiral, distilled)
     osiris-ml round                                         # the nightly CronJob
+    osiris-ml distill-galactic --publish trial              # galactic bootstrap from Admiral teacher games
     osiris-ml set-knob temperature=0.9 exploration=0.03     # retune live, no game update
     osiris-ml revert --to 4                                 # bring back v4's behaviour
     osiris-ml status
@@ -15,6 +16,7 @@ Configuration comes from the environment (set by k8s/trainer.yaml):
     GA_SELFPLAY_INSTALLS  comma-separated install ids of the in-cluster self-play runner
     GA_REQUIRE_ARENA      reserved; see gate.GateConfig.require_arena
     GA_HEAD_TO_HEAD       true (default): fresh games only, trials must beat the release head to head
+    GA_TRAIN_BATTLE       true (default); false: rounds train only the galactic network
 """
 
 import argparse
@@ -26,7 +28,7 @@ import sys
 
 from sqlalchemy import select
 
-from . import bundle, distill, pipeline, spec, storage
+from . import bundle, distill, galactic_pipeline, pipeline, spec, storage
 from .model import Model
 
 
@@ -99,7 +101,40 @@ def cmd_round(args):
     cfg.gating.require_arena = _env("GA_REQUIRE_ARENA", "false").lower() == "true"
     # Head to head needs self-play's matches, so it follows require_arena unless switched off.
     cfg.head_to_head = cfg.gating.require_arena and _env("GA_HEAD_TO_HEAD", "true").lower() == "true"
+    cfg.train_battle = _env("GA_TRAIN_BATTLE", "true").lower() == "true"
     summary = pipeline.run_round(_engine(args), key, key_id, public, cfg)
+    print(json.dumps(summary, indent=2, default=str))
+
+
+def cmd_distill_galactic(args):
+    key, key_id, public = _signing()
+    selfplay = tuple(i for i in (_env("GA_SELFPLAY_INSTALLS", "") or "").split(",") if i)
+    cfg = galactic_pipeline.GalacticConfig()
+    if args.steps:
+        cfg.distilling.steps = args.steps
+    if args.min_segments:
+        cfg.min_teacher_segments = args.min_segments
+    engine = _engine(args)
+    with engine.begin() as conn:
+        models = pipeline.load_released(conn, public)
+        if not models:
+            sys.exit("no released model: run `osiris-ml bootstrap` first")
+        galactic_pipeline.check_new_campaigns(conn, models, selfplay, cfg)
+        current = models[max(pipeline.current_versions(conn))]
+        net, summary = galactic_pipeline.bootstrap_net(conn, cfg)
+        if net is not None:
+            candidate = current.copy()
+            candidate.galactic = net
+            candidate = candidate.rounded()
+            latest = conn.execute(select(storage.models.c.version).order_by(storage.models.c.version.desc())).scalar() or 0
+            candidate.version = latest + 1
+            if args.dev_out:
+                with open(args.dev_out, "wb") as fh:
+                    fh.write(candidate.to_bytes())
+                summary["dev_model"] = args.dev_out
+            if args.publish:
+                pipeline.publish(conn, candidate, args.publish, {"galactic_bootstrap": summary}, key, key_id)
+                summary["published"] = f"{args.publish} v{candidate.version}"
     print(json.dumps(summary, indent=2, default=str))
 
 
@@ -183,6 +218,13 @@ def main(argv=None):
     p.set_defaults(func=cmd_bootstrap)
 
     sub.add_parser("round").set_defaults(func=cmd_round)
+
+    p = sub.add_parser("distill-galactic", help="galactic network from Admiral teacher campaigns")
+    p.add_argument("--steps", type=int, default=0)
+    p.add_argument("--min-segments", type=int, default=0)
+    p.add_argument("--publish", choices=("trial", "released"), help="sign and publish it (default: report only)")
+    p.add_argument("--dev-out", help="also write the unsigned model, for the editor's dev hook")
+    p.set_defaults(func=cmd_distill_galactic)
 
     p = sub.add_parser("diagnose", help="read-only: why training does or doesn't move the model")
     p.add_argument("--epochs", type=int, default=40, help="passes per training variant")
