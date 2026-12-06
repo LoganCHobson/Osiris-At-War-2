@@ -1,12 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
-// "INCOMING TRANSMISSION": a warlord admiral speaking, at the lower left of the screen for a few seconds.
-// Queues if several arrive at once; click to dismiss. Survives scene loads (a line queued just before
-// the battle scene opens still plays), like Toast.
-public class TransmissionPanel : MonoBehaviour, IPointerClickHandler
+public class TransmissionPanel : MonoBehaviour
 {
     private const float FadeTime = 0.35f;
     private const float Hold = 7f;
@@ -16,60 +12,22 @@ public class TransmissionPanel : MonoBehaviour, IPointerClickHandler
     private struct Message { public RivalAdmiral rival; public string line; public float notBefore; }
     private readonly Queue<Message> queue = new Queue<Message>();
 
-    private CanvasGroup group;
-    private TMP_Text header, speaker, quote;
+    public CanvasGroup group;
+    public TMP_Text speaker;
+    public TMP_Text quote;
     private float shownAt = float.NegativeInfinity;
     private bool showing;
 
-    // delay: seconds (real time) before it may appear, e.g. to let a scene settle first.
     public static void Show(RivalAdmiral rival, string line, float delay = 0f)
     {
         if (rival == null || string.IsNullOrEmpty(line)) return;
         if (instance == null)
         {
-            instance = new GameObject("TransmissionPanel").AddComponent<TransmissionPanel>();
+            instance = UIPrefabs.Spawn<TransmissionPanel>("TransmissionPanel");
+            if (instance == null) return;
             DontDestroyOnLoad(instance.gameObject);
-            instance.Build();
         }
         instance.queue.Enqueue(new Message { rival = rival, line = line, notBefore = Time.unscaledTime + delay });
-    }
-
-    private void Build()
-    {
-        UIKit.EnsureEventSystem();
-        Canvas canvas = UIKit.Canvas("TransmissionCanvas", 985, transform);
-        // Lower left: at the top it covered the battle prompt's Auto-resolve and Battle-now buttons.
-        RectTransform box = UIKit.Rect("Box", canvas.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(40f, 40f), new Vector2(760f, 150f));
-        UIKit.Image(box, UIKit.PanelColor, true);
-        box.gameObject.AddComponent<ClickRelay>().owner = this;
-        RectTransform stripe = UIKit.Rect("Stripe", box, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(6f, 0f));
-        UIKit.Image(stripe, UIKit.Accent);
-
-        group = box.gameObject.AddComponent<CanvasGroup>();
-        group.alpha = 0f;
-        group.blocksRaycasts = false;
-
-        header = Line(box, 16f, UIKit.Accent, -14f);
-        header.text = "INCOMING TRANSMISSION";
-        header.characterSpacing = 10f;
-        speaker = Line(box, 24f, UIKit.TextColor, -40f);
-        speaker.fontStyle = FontStyles.Bold;
-        quote = Line(box, 24f, UIKit.TextColor, -76f);
-        quote.fontStyle = FontStyles.Italic;
-        quote.textWrappingMode = TextWrappingModes.Normal;
-        quote.rectTransform.sizeDelta = new Vector2(-60f, 64f);
-    }
-
-    private static TMP_Text Line(RectTransform box, float size, Color color, float y)
-    {
-        TMP_Text text = UIKit.Text(box, "", size, color, TextAlignmentOptions.TopLeft);
-        RectTransform rect = text.rectTransform;
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(1f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(10f, y);
-        rect.sizeDelta = new Vector2(-60f, size * 1.4f);
-        return text;
     }
 
     private void Update()
@@ -102,18 +60,9 @@ public class TransmissionPanel : MonoBehaviour, IPointerClickHandler
         return null;
     }
 
-    public void OnPointerClick(PointerEventData eventData) => Dismiss();
-
-    private void Dismiss()
+    public void Dismiss()
     {
         if (!showing) return;
-        shownAt = Mathf.Min(shownAt, Time.unscaledTime - Hold); // Start fading now.
-    }
-
-    // The click lands on the box, a child; pass it up.
-    private class ClickRelay : MonoBehaviour, IPointerClickHandler
-    {
-        public TransmissionPanel owner;
-        public void OnPointerClick(PointerEventData eventData) => owner?.Dismiss();
+        shownAt = Mathf.Min(shownAt, Time.unscaledTime - Hold);
     }
 }

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c7dcca31add8e04198a7518ad9f1f45, type: 3}
+  m_Name: Human_CommandStaff
+  m_EditorClassIdentifier: Assembly-CSharp::RegimentType
+  displayName: Field Command Staff
+  description: A named Titan officer and bodyguard. Inspires every squad nearby.
+  role: 0
+  cost: 200
+  buildTime: 45
+  power: 160
+  populationCost: 1
+  avanti: 0
+  militia: 0
+  modelPrefab: {fileID: 6136778610602234381, guid: 0e082b9be814a624a9a24ad4f25f8f20, type: 3}
+  squadSize: 3
+  modelHealth: 160
+  damage: 9
+  fireInterval: 1
+  range: 26
+  speed: 5.6
+  armor: 0.25
+  splash: 0
+  formationSpacing: 1.8
+  sight: 40
+  abilities: 0900000001000000
+  trainable: 1
+  hover: 0
+  walker: 0
+  mechanical: 0
+  carryCapacity: 0
+  commander: 1
+  beast: 0
+  civilian: 0
+  partisan: 0
+  shield: 0

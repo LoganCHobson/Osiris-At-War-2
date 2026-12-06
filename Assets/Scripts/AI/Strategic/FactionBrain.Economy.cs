@@ -439,7 +439,7 @@ public partial class FactionBrain
             label = $"Shipyard @ {target.planetName}",
             cost = Shipyards.BuildCost,
             score = shipyards == 0 ? 8f : 2.5f,
-            execute = () => Build(target, Shipyards.Name(1), p => p.SetShipyard(1), p => !p.hasCapitalShipyard)
+            execute = () => Build(target, Shipyards.Name(1), p => p.StartShipyard(1), p => !p.hasCapitalShipyard, true)
         });
     }
 
@@ -473,7 +473,7 @@ public partial class FactionBrain
             label = $"Upgrade @ {target.planetName} to {Shipyards.Name(from + 1)}",
             cost = Shipyards.UpgradeCost(from),
             score = needed ? 3.5f : 0.8f * personality.economy,
-            execute = () => Build(target, Shipyards.Name(from + 1), p => p.SetShipyard(from + 1), p => p.ShipyardTier == from)
+            execute = () => Build(target, Shipyards.Name(from + 1), p => p.StartShipyard(from + 1), p => p.ShipyardTier == from, true)
         });
     }
 
@@ -501,7 +501,7 @@ public partial class FactionBrain
             execute = () =>
             {
                 if (Planet.BattleStationLimitReached(faction)) return false;
-                if (!Build(target, "Battle Station", p => p.hasBattleStation = true, p => !p.hasBattleStation)) return false;
+                if (!Build(target, "Battle Station", p => p.StartStation(), p => !p.hasBattleStation, true)) return false;
                 stationBuiltAt[target] = now;
                 return true;
             }
@@ -614,9 +614,10 @@ public partial class FactionBrain
         return score;
     }
 
-    private bool Build(Planet planet, string building, Action<Planet> apply, Func<Planet, bool> stillValid)
+    private bool Build(Planet planet, string building, Action<Planet> apply, Func<Planet, bool> stillValid, bool orbital = false)
     {
-        if (planet == null || planet.owner != faction || !stillValid(planet)) return false;
+        if (planet == null || planet.owner != faction || !stillValid(planet) || GroundCampaign.ConstructionBlocked(planet) || GroundCampaign.OrbitDenied(planet)) return false;
+        if (orbital && GroundCampaign.StructureBlockedReason(planet) != null) return false;
 
         apply(planet);
         Log($"Built {building} at {planet.planetName}");

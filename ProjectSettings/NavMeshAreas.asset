@@ -13,7 +13,7 @@ NavMeshProjectSettings:
     cost: 2
   - name: Dense Asteroids
     cost: 1
-  - name: 
+  - name: Liquid
     cost: 1
   - name: 
     cost: 1

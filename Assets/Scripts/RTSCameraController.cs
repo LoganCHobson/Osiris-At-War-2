@@ -76,6 +76,12 @@ public class RTSCameraController : MonoBehaviour
         FindBounds();
     }
 
+    public void JumpTo(Vector3 position)
+    {
+        transform.position = position;
+        newPosition = position;
+    }
+
     // Galactic map: the planets' spread plus a margin. Battle: the battlefield plane.
     private void FindBounds()
     {
@@ -96,6 +102,13 @@ public class RTSCameraController : MonoBehaviour
             }
             bounds = Rect.MinMaxRect(minX - mapMargin, minZ - mapMargin, maxX + mapMargin, maxZ + mapMargin);
             hasBounds = true;
+            return;
+        }
+
+        if (BattleBounds.Current != null)
+        {
+            bounds = BattleBounds.Current.Map;
+            hasBounds = bounds.width > 1f && bounds.height > 1f;
             return;
         }
 
@@ -147,6 +160,11 @@ public class RTSCameraController : MonoBehaviour
     private void Update()
     {
         if (GameSpeed.MenuPaused) return; // Pause menu is open.
+        if (clampToMap && BattleBounds.Current != null)
+        {
+            bounds = BattleBounds.Current.Map;
+            hasBounds = bounds.width > 1f && bounds.height > 1f;
+        }
 
         //Allow Camera to follow Target
         if (followTransform != null)

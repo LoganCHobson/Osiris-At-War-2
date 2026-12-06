@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c7dcca31add8e04198a7518ad9f1f45, type: 3}
+  m_Name: Avanti_Partisans
+  m_EditorClassIdentifier: Assembly-CSharp::RegimentType
+  displayName: Avanti Partisans
+  description: Civilians who took up arms. They never surrender.
+  role: 0
+  cost: 0
+  buildTime: 0
+  power: 45
+  populationCost: 0
+  avanti: 1
+  militia: 0
+  modelPrefab: {fileID: 2284773657549313488, guid: 4cefb1f6ccb9cf24c9a7a5d5920dc0ab, type: 3}
+  squadSize: 4
+  modelHealth: 55
+  damage: 5
+  fireInterval: 1
+  range: 20
+  speed: 5.6
+  armor: 0
+  splash: 0
+  formationSpacing: 2
+  sight: 30
+  abilities: 01000000
+  trainable: 0
+  hover: 0
+  walker: 0
+  mechanical: 0
+  carryCapacity: 0
+  commander: 0
+  beast: 0
+  civilian: 0
+  partisan: 1
+  shield: 0

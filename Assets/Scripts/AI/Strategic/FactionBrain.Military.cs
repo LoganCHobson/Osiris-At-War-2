@@ -895,8 +895,8 @@ public partial class FactionBrain
         for (int i = 1; i < path.Count - 1; i++)
         {
             Planet waypoint = path[i];
-            if (ownedSet.Contains(waypoint)) continue;
-            if (EstimatedFleetPower(waypoint) > 0f || Strength.Defenses(waypoint) > 0f) return false;
+            if (EstimatedFleetPower(waypoint) > 0f || (waypoint.owner == faction && GroundCampaign.OrbitDenied(waypoint))) return false;
+            if (!ownedSet.Contains(waypoint) && Strength.Defenses(waypoint) > 0f) return false;
         }
         return true;
     }

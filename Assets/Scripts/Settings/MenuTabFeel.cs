@@ -2,14 +2,15 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Tab button look: lit when it's the open tab.
 public class MenuTabFeel : MonoBehaviour
 {
-    private Image background;
-    private TMP_Text label;
+    public Button button;
+    public Image background;
+    public TMP_Text label;
 
-    public void Bind(Image image, TMP_Text text)
+    public void Bind(Button target, Image image, TMP_Text text)
     {
+        button = target;
         background = image;
         label = text;
     }

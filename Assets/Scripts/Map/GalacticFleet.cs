@@ -220,6 +220,9 @@ public class GalacticFleet : MonoBehaviour
 
         if (!IsTraveling) return;
 
+        WatchRoute();
+        if (!IsTraveling) return;
+
         if (isStoppedOver)
         {
             stopoverTimer -= Time.deltaTime;
@@ -441,7 +444,7 @@ public class GalacticFleet : MonoBehaviour
             return; // Battle scene is loading - stop right here, mid-route.
         }
 
-        TryCapturePlanet(planet);
+        TryCapturePlanet(planet, isFinalHop);
 
         if (isFinalHop)
         {
@@ -507,6 +510,8 @@ public class GalacticFleet : MonoBehaviour
         routeIndex++;
     }
 
+    public static System.Func<GalacticFleet, Planet, Faction, bool> FightLive;
+
     public bool HasBattleAt(Planet planet)
     {
         bool planetIsDefended = planet.owner != faction && (planet.hasCapitalShipyard || planet.hasBattleStation);
@@ -524,6 +529,11 @@ public class GalacticFleet : MonoBehaviour
         Faction defendingFaction = defender != null ? defender.faction : planet.owner;
         if (!Strength.IsPlayer(faction) && !Strength.IsPlayer(defendingFaction))
         {
+            if (FightLive != null && BattleContext.Instance != null && FightLive(this, planet, defendingFaction))
+            {
+                LaunchBattle(planet);
+                return true;
+            }
             ResolveAutomatically(planet);
             return true;
         }
@@ -559,12 +569,12 @@ public class GalacticFleet : MonoBehaviour
         SceneManager.LoadScene("BattleScene");
     }
 
-    private void TryCapturePlanet(Planet planet)
+    private void TryCapturePlanet(Planet planet, bool announce)
     {
         if (planet.owner == faction) return;
         if (FindOpposingFleet(planet) != null) return;
 
-        planet.Capture(faction);
+        GroundWar.WinOrbit(planet, faction, announce);
     }
 
     public void HoldAfterBattle()
@@ -639,6 +649,89 @@ public class GalacticFleet : MonoBehaviour
         {
             Toast.Show($"{lost.planetName} has fallen - {name} turns back for {haven.planetName}");
         }
+    }
+
+    private List<Planet> checkedRoute;
+    private readonly HashSet<Planet> expectedBattles = new HashSet<Planet>();
+    private float nextRouteCheck;
+    private const float RouteCheckInterval = 0.5f;
+
+    private void WatchRoute()
+    {
+        if (!IsTraveling || AwaitingBattle || route.Count < 2 || Time.time < nextRouteCheck) return;
+        nextRouteCheck = Time.time + RouteCheckInterval;
+        if (faction == null || faction.isPlayerFaction || faction.isNeutral) return;
+
+        if (!ReferenceEquals(checkedRoute, route))
+        {
+            checkedRoute = route;
+            expectedBattles.Clear();
+            for (int i = Mathf.Max(1, routeIndex); i < route.Count; i++)
+            {
+                if (route[i] != null && HasBattleAt(route[i])) expectedBattles.Add(route[i]);
+            }
+            return;
+        }
+
+        if (routeIndex >= route.Count - 1 && !isStoppedOver) return;
+
+        int danger = -1;
+        for (int i = routeIndex; i < route.Count; i++)
+        {
+            Planet stop = route[i];
+            if (stop == null || expectedBattles.Contains(stop) || !HasBattleAt(stop)) continue;
+            danger = i;
+            break;
+        }
+        if (danger < 0) return;
+
+        int earliest = isStoppedOver ? routeIndex : routeIndex - 1;
+        int haven = -1;
+        for (int k = danger - 1; k >= earliest; k--)
+        {
+            Planet stop = route[k];
+            if (stop != null && stop.owner == faction && !HasBattleAt(stop)) { haven = k; break; }
+        }
+        if (haven < 0)
+        {
+            for (int k = danger - 1; k >= earliest; k--)
+            {
+                if (route[k] != null && !HasBattleAt(route[k])) { haven = k; break; }
+            }
+        }
+        if (haven < 0) return;
+
+        Planet havenPlanet = route[haven];
+        Planet destination = Destination;
+        if (isStoppedOver && haven == routeIndex)
+        {
+            HaltAt(havenPlanet);
+        }
+        else
+        {
+            if (destination != null && destination != havenPlanet) destination.ReleaseSlot(this);
+            List<Planet> rerouted = new List<Planet>();
+            if (isStoppedOver)
+            {
+                rerouted.AddRange(route.GetRange(routeIndex, haven - routeIndex + 1));
+                routeIndex = 0;
+            }
+            else if (haven == routeIndex - 1)
+            {
+                rerouted.Add(route[routeIndex]);
+                rerouted.Add(havenPlanet);
+                routeIndex = 1;
+            }
+            else
+            {
+                rerouted.AddRange(route.GetRange(routeIndex - 1, haven - routeIndex + 2));
+                routeIndex = 1;
+            }
+            route = rerouted;
+            checkedRoute = route;
+            finalSlot = havenPlanet.ClaimSlot(this);
+        }
+        if (!string.IsNullOrEmpty(deliveringTo)) deliveringTo = havenPlanet.planetName;
     }
 
     // Ends any journey and parks the fleet at this planet (used after a battle it fought in).

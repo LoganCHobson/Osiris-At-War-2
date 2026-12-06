@@ -3,91 +3,62 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
-// One fleet lane in the fleet breakdown: a header (fleet, owner, size, strength, what it's doing), then the
-// lead ship on its own and identical ships condensed into stacks. Ships can be dropped anywhere on the lane;
-// an empty lane takes them as a new fleet.
 public class FleetRowUI : MonoBehaviour, IDropHandler
 {
     public GalacticFleet Fleet { get; private set; }
 
+    public TMP_Text heading;
+    public TMP_Text empty;
+    public TMP_Text owner;
+    public TMP_Text summary;
+    public TMP_Text status;
+    public GameObject ships;
+    public RectTransform tiles;
+
     private FleetPanel panel;
     private Planet planet;
     private int slot;
-    private RectTransform tiles;
-    private TMP_Text status;
     private float nextStatusAt;
 
-    public static FleetRowUI Create(Transform parent, GalacticFleet fleet, Planet forPlanet, int forSlot, FleetPanel owningPanel, bool canSplitInto)
+    public static FleetRowUI Create(FleetRowUI prefab, Transform parent, GalacticFleet fleet, Planet forPlanet, int forSlot, FleetPanel owningPanel, bool canSplitInto)
     {
-        RectTransform lane = UIKit.Rect($"Lane {forSlot + 1}", parent, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-        lane.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-        UIKit.Image(lane, new Color(0f, 0f, 0f, 0.01f), true); // Catches drops on the lane's empty space.
-
-        FleetRowUI row = lane.gameObject.AddComponent<FleetRowUI>();
+        FleetRowUI row = Instantiate(prefab, parent, false);
+        row.name = $"Lane {forSlot + 1}";
         row.Fleet = fleet;
         row.planet = forPlanet;
         row.slot = forSlot;
         row.panel = owningPanel;
-        row.Build(lane, canSplitInto);
+        row.Build(canSplitInto);
         return row;
     }
 
-    private void Build(RectTransform lane, bool canSplitInto)
+    private void Build(bool canSplitInto)
     {
-        TMP_Text heading = UIKit.Text(lane, $"FLEET {slot + 1}", 15f, UIKit.MutedColor, TextAlignmentOptions.TopLeft);
-        heading.characterSpacing = 8f;
-        heading.rectTransform.offsetMin = new Vector2(20f, 0f);
-        heading.rectTransform.offsetMax = new Vector2(-20f, -14f);
-
-        if (Fleet == null || Fleet.ships.Count == 0)
+        heading.text = $"FLEET {slot + 1}";
+        bool none = Fleet == null || Fleet.ships.Count == 0;
+        empty.gameObject.SetActive(none);
+        owner.gameObject.SetActive(!none);
+        summary.gameObject.SetActive(!none);
+        status.gameObject.SetActive(!none);
+        ships.SetActive(!none);
+        if (none)
         {
-            TMP_Text empty = UIKit.Text(lane, canSplitInto ? "Empty lane\n<size=15><color=#FFFFFF66>Drag ships here to form a new fleet</color></size>" : "Empty lane",
-                                        19f, UIKit.MutedColor, TextAlignmentOptions.Center);
-            empty.rectTransform.offsetMax = new Vector2(0f, -20f);
+            empty.text = canSplitInto ? "Empty lane\n<size=15><color=#FFFFFF66>Drag ships here to form a new fleet</color></size>" : "Empty lane";
             return;
         }
 
         Faction faction = Fleet.faction;
-        TMP_Text owner = UIKit.Text(lane, faction == null ? "" : (string.IsNullOrEmpty(faction.factionName) ? faction.name : faction.factionName).ToUpperInvariant(),
-                                    14f, faction != null ? Color.Lerp(faction.color, Color.white, 0.25f) : UIKit.MutedColor, TextAlignmentOptions.TopRight);
-        owner.characterSpacing = 4f;
-        owner.rectTransform.offsetMin = new Vector2(20f, 0f);
-        owner.rectTransform.offsetMax = new Vector2(-20f, -15f);
+        owner.text = faction == null ? "" : (string.IsNullOrEmpty(faction.factionName) ? faction.name : faction.factionName).ToUpperInvariant();
+        owner.color = faction != null ? Color.Lerp(faction.color, Color.white, 0.25f) : UIKit.MutedColor;
 
-        int ships = Fleet.ships.Count(s => s != null);
+        int count = Fleet.ships.Count(s => s != null);
         float strength = Fleet.ships.Where(s => s != null).Sum(s => s.combatPower);
-        TMP_Text summary = UIKit.Text(lane, $"{ships} ship{(ships == 1 ? "" : "s")}  <color=#FFFFFF59>·</color>  {strength:0} strength", 18f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        summary.richText = true;
-        summary.rectTransform.offsetMin = new Vector2(20f, 0f);
-        summary.rectTransform.offsetMax = new Vector2(-20f, -38f);
-
-        status = UIKit.Text(lane, Status(), 15f, UIKit.MutedColor, TextAlignmentOptions.TopRight);
-        status.rectTransform.offsetMin = new Vector2(20f, 0f);
-        status.rectTransform.offsetMax = new Vector2(-20f, -40f);
-
-        RectTransform viewport = UIKit.Rect("Ships", lane, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        viewport.offsetMin = new Vector2(16f, 12f);
-        viewport.offsetMax = new Vector2(-16f, -72f);
-        viewport.gameObject.AddComponent<RectMask2D>();
-
-        tiles = UIKit.Rect("Tiles", viewport, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
-        GridLayoutGroup grid = tiles.gameObject.AddComponent<GridLayoutGroup>();
-        grid.cellSize = new Vector2(ShipIconDragHandler.Width, ShipIconDragHandler.Height);
-        grid.spacing = new Vector2(8f, 8f);
-        tiles.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
-        scroll.content = tiles;
-        scroll.viewport = viewport;
-        scroll.horizontal = false;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 30f;
+        summary.text = $"{count} ship{(count == 1 ? "" : "s")}  <color=#FFFFFF59>·</color>  {strength:0} strength";
+        status.text = Status();
 
         Spawn(Fleet.ships[0], new List<int> { 0 }, true);
 
-        // Identical ordinary ships share a tile; a hero's flagship always has its own.
         List<ShipEntry> stackShips = new List<ShipEntry>();
         List<List<int>> stackIndices = new List<List<int>>();
         for (int i = 1; i < Fleet.ships.Count; i++)
@@ -111,7 +82,7 @@ public class FleetRowUI : MonoBehaviour, IDropHandler
 
     private void Update()
     {
-        if (status == null || Fleet == null || Time.unscaledTime < nextStatusAt) return;
+        if (status == null || Fleet == null || Fleet.ships.Count == 0 || Time.unscaledTime < nextStatusAt) return;
         nextStatusAt = Time.unscaledTime + 0.5f;
         status.text = Status();
     }
@@ -127,10 +98,9 @@ public class FleetRowUI : MonoBehaviour, IDropHandler
     private void Spawn(ShipEntry ship, List<int> indices, bool isLead)
     {
         if (ship == null) return;
-        ShipIconDragHandler.Create(tiles, ship, this, indices, isLead);
+        ShipIconDragHandler.Create(panel.TilePrefab, tiles, ship, this, indices, isLead);
     }
 
-    // Dropped on the row's empty space - the ships join at the back of the line.
     public void OnDrop(PointerEventData eventData)
     {
         if (eventData.pointerDrag == null) return;
@@ -142,8 +112,6 @@ public class FleetRowUI : MonoBehaviour, IDropHandler
         }
     }
 
-    // Moves the dragged ship (or the whole stack, with Shift held) to sit in front of the target icon,
-    // or at the back of the fleet when target is null. Dropping onto the lead slot swaps in a new lead.
     public void PlaceShips(ShipIconDragHandler dragged, ShipIconDragHandler target)
     {
         if (dragged == null || dragged.SourceRow == null || dragged.SourceRow.Fleet == null) return;
@@ -159,7 +127,7 @@ public class FleetRowUI : MonoBehaviour, IDropHandler
         {
             targetFleet = panel.CreateFleetInSlot(planet, slot);
             if (targetFleet == null) return;
-            targetFleet.faction = sourceFleet.faction; // The template's faction may be anyone's.
+            targetFleet.faction = sourceFleet.faction;
         }
 
         if (sourceFleet.MoveShips(moving, targetFleet, index))
@@ -168,7 +136,7 @@ public class FleetRowUI : MonoBehaviour, IDropHandler
         }
         else if (newFleet)
         {
-            planet.ReleaseSlot(targetFleet); // Move refused: don't leave an empty fleet behind.
+            planet.ReleaseSlot(targetFleet);
             Destroy(targetFleet.gameObject);
         }
     }

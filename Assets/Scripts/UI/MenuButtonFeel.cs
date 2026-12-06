@@ -1,26 +1,42 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
-// Hover feel for menu buttons: the label brightens and slides right, the accent bar grows in.
 public class MenuButtonFeel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
-    private TMP_Text label;
-    private RectTransform bar;
-    private bool active;
-    private Color baseColor;
-    private Color accent;
+    public Button button;
+    public TMP_Text label;
+    public RectTransform bar;
+    public bool active = true;
+    public Color baseColor = UIKit.TextColor;
+    public Color accent = UIKit.Accent;
+
     private bool hovered;
     private float blend;
 
-    public void Bind(TMP_Text text, RectTransform accentBar, bool enabled, Color textColor, Color accentColor)
+    public void Bind(Button target, TMP_Text text, RectTransform accentBar, bool enabled, Color textColor, Color accentColor)
     {
+        button = target;
         label = text;
         bar = accentBar;
         active = enabled;
         baseColor = textColor;
         accent = accentColor;
         bar.localScale = new Vector3(1f, 0f, 1f);
+    }
+
+    public void SetEnabled(bool enabled)
+    {
+        active = enabled;
+        if (button != null) button.interactable = enabled;
+        if (label != null) label.color = enabled ? UIKit.TextColor : UIKit.MutedColor;
+        baseColor = label != null ? label.color : baseColor;
+    }
+
+    public void SetText(string text)
+    {
+        if (label != null) label.text = text;
     }
 
     public void OnPointerEnter(PointerEventData eventData) => hovered = active;

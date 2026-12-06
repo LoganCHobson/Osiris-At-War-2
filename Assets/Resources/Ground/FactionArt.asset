@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13de83344159e7e4a9479c4c6fc2a824, type: 3}
+  m_Name: FactionArt
+  m_EditorClassIdentifier: Assembly-CSharp::GroundFactionArt
+  avantiObjectives:
+  - {fileID: 451092726239600365, guid: 488e1553e9544744c9990c466172a81f, type: 3}
+  - {fileID: 4806744629607832820, guid: 3fa15df005351de409f702ff37e884ba, type: 3}
+  - {fileID: 9191137092053123656, guid: 6b369037e000375479f32021f43f79cd, type: 3}
+  - {fileID: 4147085700275014848, guid: 320a3ba6bb0bc8844b7c3d27fa6b14d6, type: 3}
+  - {fileID: 4311031237379131900, guid: 03b2aae952d2047468343a71ca5e7f28, type: 3}
+  - {fileID: 4538002170937389064, guid: 494da594ff5312e48a0199f59226657c, type: 3}
+  - {fileID: 596278585874846564, guid: 4e4ed5a4717841946b621700c81479d3, type: 3}
+  avantiBunker: {fileID: 7790496890041192201, guid: 9e646b08350510b46b0de4950efada6d, type: 3}

@@ -3,8 +3,6 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// F1: a one-screen cheat sheet of the controls for wherever you are (battle or galactic map).
-// F1 or Escape closes it. Added automatically to both scenes.
 public class HelpOverlay : MonoBehaviour
 {
     private const KeyCode ToggleKey = KeyCode.F1;
@@ -15,9 +13,11 @@ public class HelpOverlay : MonoBehaviour
     private void Awake() { current = this; }
     private void OnDestroy() { if (current == this) current = null; }
 
-    private RectTransform shade;
-    private TMP_Text left;
-    private TMP_Text right;
+    public RectTransform shade;
+    public TMP_Text hint;
+    public TMP_Text title;
+    public TMP_Text left;
+    public TMP_Text right;
     private bool battle;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -32,57 +32,19 @@ public class HelpOverlay : MonoBehaviour
         bool isBattle = scene.name == "BattleScene";
         if ((!isBattle && scene.name != "GalacticMap") || FindFirstObjectByType<HelpOverlay>() != null) return;
 
-        Canvas canvas = UIKit.Canvas("HelpCanvas", 960);
-        HelpOverlay overlay = canvas.gameObject.AddComponent<HelpOverlay>();
-        overlay.battle = isBattle;
-        overlay.Build(canvas.transform);
+        HelpOverlay overlay = UIPrefabs.Spawn<HelpOverlay>("HelpOverlay");
+        if (overlay != null) overlay.Setup(isBattle);
     }
 
-    private void Build(Transform canvas)
+    private void Setup(bool isBattle)
     {
-        // A small permanent hint so the overlay can be found.
-        TMP_Text hint = UIKit.Text(canvas, "F1  CONTROLS", 12f, UIKit.MutedColor, battle ? TextAlignmentOptions.TopRight : TextAlignmentOptions.BottomRight);
-        hint.characterSpacing = 6f;
+        battle = isBattle;
+        hint.alignment = battle ? TextAlignmentOptions.TopRight : TextAlignmentOptions.BottomRight;
         hint.rectTransform.offsetMin = new Vector2(0f, 8f);
         hint.rectTransform.offsetMax = new Vector2(battle ? -16f : -20f, battle ? -8f : 0f);
-
-        shade = UIKit.Fill("Shade", canvas);
-        UIKit.Image(shade, new Color(0f, 0f, 0f, 0.7f), true);
-
-        RectTransform panel = UIKit.Rect("Help", shade, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180f, 760f));
-        UIKit.Image(panel, UIKit.PanelColor, true);
-        RectTransform rule = UIKit.Rect("Rule", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 2f));
-        UIKit.Image(rule, UIKit.Accent);
-
-        TMP_Text title = UIKit.Text(panel, battle ? "BATTLE CONTROLS" : "GALACTIC MAP CONTROLS", 26f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        title.characterSpacing = 10f;
-        title.rectTransform.offsetMin = new Vector2(32f, 0f);
-        title.rectTransform.offsetMax = new Vector2(0f, -20f);
-
-        TMP_Text close = UIKit.Text(panel, "F1 / ESC TO CLOSE", 13f, UIKit.MutedColor, TextAlignmentOptions.TopRight);
-        close.characterSpacing = 6f;
-        close.rectTransform.offsetMax = new Vector2(-28f, -26f);
-
-        left = Column(panel, 32f);
-        right = Column(panel, 610f);
+        title.text = battle ? "BATTLE CONTROLS" : "GALACTIC MAP CONTROLS";
         Fill();
-
         shade.gameObject.SetActive(false);
-    }
-
-    private static TMP_Text Column(RectTransform panel, float x)
-    {
-        TMP_Text text = UIKit.Text(panel, "", 16f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        RectTransform rect = text.rectTransform;
-        rect.anchorMin = new Vector2(0f, 0f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x, -76f);
-        rect.sizeDelta = new Vector2(540f, -100f);
-        text.textWrappingMode = TextWrappingModes.Normal;
-        text.richText = true;
-        text.lineSpacing = 4f;
-        return text;
     }
 
     private void Fill()

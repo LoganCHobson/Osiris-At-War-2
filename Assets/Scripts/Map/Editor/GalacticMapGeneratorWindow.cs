@@ -570,6 +570,7 @@ public class GalacticMapGeneratorWindow : EditorWindow
             planet.appearance = PlanetArchetypes.Create(archetype, random.Next());
             if (!varyPlanetSize) planet.appearance.size = 1f;
             planet.transform.localScale = Vector3.one * planet.appearance.size;
+            planet.hasGroundBattles = archetype != PlanetArchetype.GasGiant;
 
             PlanetVisual visual = planet.GetComponent<PlanetVisual>();
             if (visual == null) visual = Undo.AddComponent<PlanetVisual>(planet.gameObject);

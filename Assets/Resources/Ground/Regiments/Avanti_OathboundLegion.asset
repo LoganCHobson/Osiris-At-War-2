@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c7dcca31add8e04198a7518ad9f1f45, type: 3}
+  m_Name: Avanti_OathboundLegion
+  m_EditorClassIdentifier: Assembly-CSharp::RegimentType
+  displayName: Oathbound Legion
+  description: Heavily armoured Avanti foot soldiers.
+  role: 0
+  cost: 60
+  buildTime: 36
+  power: 115
+  populationCost: 1
+  avanti: 1
+  militia: 0
+  modelPrefab: {fileID: 8837072787572007422, guid: e82de59d6ff645d4fb46a5096f5e5721, type: 3}
+  squadSize: 4
+  modelHealth: 110
+  damage: 8
+  fireInterval: 1
+  range: 22
+  speed: 4.8
+  armor: 0.2
+  splash: 0
+  formationSpacing: 2
+  sight: 32
+  abilities: 0600000001000000
+  trainable: 1
+  hover: 0
+  walker: 0
+  mechanical: 0
+  carryCapacity: 0
+  commander: 0
+  beast: 0
+  civilian: 0
+  partisan: 0
+  shield: 0

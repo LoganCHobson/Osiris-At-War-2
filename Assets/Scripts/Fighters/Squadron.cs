@@ -271,6 +271,8 @@ public class Squadron : MonoBehaviour
     public bool InFormation => FlyingBombingRuns || (!Engaging && Escorting == null);
 
     private Transform orderedAim;
+    private HardpointHealth orderedFocus;
+    private HardpointHealth OrderedFocus => orderedFocus != null && orderedTarget != null && CurrentTarget == orderedTarget && !orderedFocus.Destroyed ? orderedFocus : null;
     private UnitHealthManager orderedTarget;
     private float nextThinkAt;
     private Vector3 lastAnchorPosition;
@@ -346,8 +348,11 @@ public class Squadron : MonoBehaviour
         EndEscort();
         orderedAim = aim;
         orderedTarget = target;
+        HardpointManager own = GetComponent<HardpointManager>();
+        orderedFocus = own != null && own.OrderedWholeShip ? null : aim.GetComponentInParent<HardpointHealth>();
         CurrentTarget = target;
         EnemySquadron = target.GetComponent<Squadron>();
+        foreach (Fighter fighter in fighters) if (fighter != null) fighter.ResetAim();
 
         // Go to the target's height so the fighters stay within their leash of the squadron.
         if (TryGetComponent(out ShipAltitude altitude)) altitude.SetTargetAltitude(ShipAltitude.AltitudeOf(target.transform));
@@ -484,6 +489,7 @@ public class Squadron : MonoBehaviour
         laser.source = Health;
         laser.weapon = DamageLedger.Weapon.CraftGuns;
         laser.intercept = intercept;
+        laser.focus = intercept == null ? OrderedFocus : null;
         DamageLedger.Fired(Health, DamageLedger.Weapon.CraftGuns);
         laser.Launch(direction * speed);
     }
@@ -517,7 +523,7 @@ public class Squadron : MonoBehaviour
     {
         if (GameManager.CombatOver) return;
         if (Health != null) Health.LastFiredAt = Time.time;
-        CIWSTracers.Fire(origin, direction * speed, range / speed * 1.2f, damagePerRound, missile, victim, Health, DamageLedger.Weapon.CraftGuns);
+        CIWSTracers.Fire(origin, direction * speed, range / speed * 1.2f, damagePerRound, missile, victim, Health, DamageLedger.Weapon.CraftGuns, missile == null ? OrderedFocus : null);
         DamageLedger.Fired(Health, DamageLedger.Weapon.CraftGuns);
     }
 
@@ -525,7 +531,8 @@ public class Squadron : MonoBehaviour
     {
         if (warhead == null || target == null || GameManager.CombatOver) return;
         if (Health != null) Health.LastFiredAt = Time.time;
-        Missile fired = Missile.Fire(warhead, origin, direction, target, gameObject.layer, targetLayer, range * 1.8f / Mathf.Max(1f, warhead.speed));
+        Transform aim = target == orderedTarget ? orderedAim : null;
+        Missile fired = Missile.Fire(warhead, origin, direction, target, gameObject.layer, targetLayer, range * 1.8f / Mathf.Max(1f, warhead.speed), aim);
         if (fired != null) { fired.source = Health; DamageLedger.Fired(Health, fired.LedgerWeapon); }
     }
 

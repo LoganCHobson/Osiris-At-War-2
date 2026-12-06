@@ -11,6 +11,7 @@ using UnityEngine;
 public class CursorManager : MonoBehaviour
 {
     public static CursorManager Instance { get; set; }
+    public static int SurfaceMask;
 
     private void Awake()
     {
@@ -86,7 +87,12 @@ public class CursorManager : MonoBehaviour
         Ray ray = cam.ScreenPointToRay(Input.mousePosition);
         Plane groundPlane = new Plane(Vector3.up, new Vector3(0, markerHeight, 0));
 
-        if (isMarkerActive && !CinematicCamera.Active && markerInstance != null && groundPlane.Raycast(ray, out float rayDistance))
+        if (isMarkerActive && !CinematicCamera.Active && markerInstance != null && SurfaceMask != 0 && Physics.Raycast(ray, out RaycastHit surface, 5000f, SurfaceMask))
+        {
+            markerInstance.SetActive(true);
+            markerInstance.transform.position = surface.point + Vector3.up * 0.3f;
+        }
+        else if (isMarkerActive && !CinematicCamera.Active && markerInstance != null && SurfaceMask == 0 && groundPlane.Raycast(ray, out float rayDistance))
         {
             markerInstance.SetActive(true);
             markerInstance.transform.position = ray.GetPoint(rayDistance);

@@ -3,31 +3,26 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Screen-space hardpoint icons for picking targets in a 3D battle. For the enemy ship under the pointer, and
-// any ship your selection is attacking, each live hardpoint gets a flat icon drawn over everything (hulls
-// can't hide it): weapons a diamond, engines a triangle, the shield generator a circle, anything else a
-// square, coloured by its health. With ships selected, the icon nearest the pointer (within SnapPixels) is
-// the one a click will hit: it grows, and a label beside the pointer names it ("ENGINE 62%"). Hardpoints your
-// selected ships are shooting at wear red brackets, with faint lines from the ships. PlayerSpaceManager
-// drives it each frame and asks for HoveredHardpoint / FocusShip.
 public class HardpointOverlay : MonoBehaviour
 {
     public float SnapPixels = 30f;
     public float iconSize = 18f, hoveredSize = 28f, lockSize = 40f;
-    public float stickySeconds = 0.8f; // Keep showing a ship's icons briefly after the pointer leaves its hull.
+    public float stickySeconds = 0.8f;
 
     public HardpointHealth HoveredHardpoint { get; private set; }
     public HardpointManager FocusShip { get; private set; }
 
     public enum Kind { Weapon, PointDefence, Engine, Shield, System }
 
-    private RectTransform root;
-    private TMP_Text label;
+    public RectTransform root;
+    public TMP_Text label;
+    public Image iconPrefab;
+    public LineRenderer linePrefab;
+    public Sprite diamond, triangle, circle, square, bracket;
+
     private readonly List<Image> icons = new List<Image>();
     private readonly List<Image> locks = new List<Image>();
     private readonly List<LineRenderer> lines = new List<LineRenderer>();
-    private Sprite diamond, triangle, circle, square, bracket;
-    private Material lineMaterial;
     private HardpointManager hoveredShip;
     private float hoveredShipUntil;
     private readonly HashSet<HardpointManager> shown = new HashSet<HardpointManager>();
@@ -35,32 +30,6 @@ public class HardpointOverlay : MonoBehaviour
 
     private void Awake()
     {
-        Canvas canvas = UIKit.Canvas("HardpointOverlay", 40, transform);
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        root = (RectTransform)canvas.transform;
-        foreach (Graphic graphic in canvas.GetComponentsInChildren<Graphic>()) graphic.raycastTarget = false;
-        GraphicRaycaster raycaster = canvas.GetComponent<GraphicRaycaster>();
-        if (raycaster != null) raycaster.enabled = false; // Icons never swallow clicks; PlayerSpaceManager snaps to them.
-
-        diamond = MakeSprite(Shape.Diamond);
-        triangle = MakeSprite(Shape.Triangle);
-        circle = MakeSprite(Shape.Circle);
-        square = MakeSprite(Shape.Square);
-        bracket = MakeSprite(Shape.Bracket);
-
-        GameObject labelObject = new GameObject("HardpointLabel", typeof(RectTransform));
-        labelObject.transform.SetParent(root, false);
-        label = labelObject.AddComponent<TextMeshProUGUI>();
-        label.fontSize = 18f;
-        label.fontStyle = FontStyles.Bold;
-        label.color = Color.white;
-        label.outlineWidth = 0.25f;
-        label.outlineColor = new Color32(0, 0, 0, 255);
-        label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.raycastTarget = false;
-        label.rectTransform.pivot = new Vector2(0f, 1f);
-        label.rectTransform.anchorMin = label.rectTransform.anchorMax = Vector2.zero;
-        label.rectTransform.sizeDelta = new Vector2(320f, 30f);
         label.enabled = false;
     }
 
@@ -71,7 +40,6 @@ public class HardpointOverlay : MonoBehaviour
         if (cam == null || CinematicCamera.Active) { HideAll(); return; }
         Vector2 mouse = Input.mousePosition;
 
-        // Which enemy ship the pointer is on (sticky for a moment, so the pointer can move out to its icons).
         if (pointerFree && Physics.Raycast(cam.ScreenPointToRay(mouse), out RaycastHit hit, Mathf.Infinity, enemyLayer))
         {
             HardpointManager ship = hit.collider.GetComponentInParent<HardpointManager>();
@@ -79,7 +47,6 @@ public class HardpointOverlay : MonoBehaviour
         }
         if (hoveredShip != null && (Time.unscaledTime > hoveredShipUntil || !Alive(hoveredShip))) hoveredShip = null;
 
-        // What the selection is shooting at.
         lockedTargets.Clear();
         shown.Clear();
         foreach (SpaceUnit unit in selected)
@@ -92,7 +59,6 @@ public class HardpointOverlay : MonoBehaviour
         }
         if (hoveredShip != null && Visible(hoveredShip)) shown.Add(hoveredShip);
 
-        // Icons, and the one nearest the pointer.
         int used = 0;
         float best = SnapPixels;
         Image bestIcon = null;
@@ -110,7 +76,7 @@ public class HardpointOverlay : MonoBehaviour
                 float health = hardpoint.maxHealth > 0f ? Mathf.Clamp01(hardpoint.currentHealth / hardpoint.maxHealth) : 1f;
                 icon.color = health > 0.5f ? Color.Lerp(new Color(1f, 0.85f, 0.2f), new Color(0.35f, 1f, 0.45f), (health - 0.5f) * 2f)
                                            : Color.Lerp(new Color(1f, 0.25f, 0.2f), new Color(1f, 0.85f, 0.2f), health * 2f);
-                icon.rectTransform.position = new Vector3(screen.x, screen.y, 0f); // Overlay canvas: world = screen pixels.
+                icon.rectTransform.position = new Vector3(screen.x, screen.y, 0f);
                 icon.rectTransform.sizeDelta = Vector2.one * iconSize;
                 icon.enabled = true;
 
@@ -141,7 +107,6 @@ public class HardpointOverlay : MonoBehaviour
             label.enabled = false;
         }
 
-        // Target locks: red brackets on what the selection is shooting at, and faint lines from the ships.
         int lockUsed = 0;
         foreach (Transform target in lockedTargets)
         {
@@ -180,7 +145,6 @@ public class HardpointOverlay : MonoBehaviour
         FocusShip = null;
     }
 
-    // Engines first, then the shield generator, then weapons, then the rest: Tab's cycling order.
     public static List<HardpointHealth> CycleOrder(HardpointManager ship)
     {
         List<HardpointHealth> live = ship.hardpoints.FindAll(h => h != null && !h.Destroyed && h.currentHealth > 0f);
@@ -237,12 +201,8 @@ public class HardpointOverlay : MonoBehaviour
     {
         while (pool.Count <= index)
         {
-            GameObject go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(root, false);
-            Image image = go.AddComponent<Image>();
-            image.raycastTarget = false;
-            image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.zero;
-            image.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            Image image = Instantiate(iconPrefab, root, false);
+            image.name = name;
             image.enabled = false;
             pool.Add(image);
         }
@@ -253,54 +213,17 @@ public class HardpointOverlay : MonoBehaviour
     {
         while (lines.Count <= index)
         {
-            if (lineMaterial == null) lineMaterial = new Material(Shader.Find("Sprites/Default"));
-            GameObject go = new GameObject("TargetLine");
-            go.transform.SetParent(transform, false);
-            LineRenderer line = go.AddComponent<LineRenderer>();
-            line.material = lineMaterial;
-            line.positionCount = 2;
-            line.widthMultiplier = 0.5f;
-            line.startColor = new Color(1f, 0.3f, 0.25f, 0.05f);
-            line.endColor = new Color(1f, 0.3f, 0.25f, 0.45f);
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
+            LineRenderer line = Instantiate(linePrefab, transform, false);
+            line.name = "TargetLine";
             line.enabled = false;
             lines.Add(line);
         }
         return lines[index];
     }
 
-    // ---- icon shapes: white fill with a dark outline, so Image.color tints the fill only ----
+    public enum Shape { Diamond, Triangle, Circle, Square, Bracket }
 
-    private enum Shape { Diamond, Triangle, Circle, Square, Bracket }
-
-    private static Sprite MakeSprite(Shape shape)
-    {
-        const int size = 64;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-        Color[] pixels = new Color[size * size];
-        Color fill = Color.white, edge = new Color(0.03f, 0.04f, 0.06f, 1f);
-        const float stroke = 6f;
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f; // -1..1, v up
-                float d = Distance(shape, u, v) * size / 2f; // signed, pixels: < 0 inside
-                Color c = Color.clear;
-                float inner = shape == Shape.Bracket ? 2.5f : stroke; // The bracket's band is thin: a slimmer outline.
-                if (d <= -inner) c = fill;
-                else if (d <= 0f) c = edge;
-                pixels[y * size + x] = c;
-            }
-        }
-        texture.SetPixels(pixels);
-        texture.Apply();
-        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-    }
-
-    // Signed distance (in -1..1 units) from the shape's edge: negative inside.
-    private static float Distance(Shape shape, float u, float v)
+    public static float Distance(Shape shape, float u, float v)
     {
         switch (shape)
         {
@@ -309,7 +232,6 @@ public class HardpointOverlay : MonoBehaviour
             case Shape.Square: return Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)) - 0.78f;
             case Shape.Triangle:
             {
-                // Pointing up: inside the three half-planes.
                 float a = -v - 0.75f;
                 float b = (v * 0.5f + u * 0.866f) - 0.55f;
                 float c = (v * 0.5f - u * 0.866f) - 0.55f;
@@ -317,7 +239,6 @@ public class HardpointOverlay : MonoBehaviour
             }
             case Shape.Bracket:
             {
-                // Four corner brackets of a square ring.
                 float ring = Mathf.Abs(Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)) - 0.8f) - 0.14f;
                 bool corner = Mathf.Abs(u) > 0.35f && Mathf.Abs(v) > 0.35f;
                 return corner ? ring : 1f;

@@ -98,5 +98,6 @@ public class SaveRegistry : ScriptableObject
                 if (ship != null) shipsByName[ship.name] = ship;
             }
         }
+        foreach (Ship transport in GroundRoster.Transports) shipsByName[transport.name] = transport;
     }
 }

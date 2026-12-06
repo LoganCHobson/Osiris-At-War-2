@@ -73,10 +73,8 @@ public class BattleSensors : MonoBehaviour
         hiddenFromDefender.Clear();
         AttackerFullSight = DefenderFullSight = true;
 
-        Canvas canvas = UIKit.Canvas("SensorCanvas", 36);
-        notice = UIKit.Text(canvas.transform, "", 15f, new Color(1f, 0.75f, 0.35f), TextAlignmentOptions.Top);
-        notice.rectTransform.offsetMax = new Vector2(0f, -96f);
-        notice.characterSpacing = 4f;
+        LabelView view = UIPrefabs.Spawn<LabelView>("SensorNotice", transform);
+        notice = view != null ? view.label : null;
     }
 
     private void OnDestroy()
@@ -181,7 +179,7 @@ public class BattleSensors : MonoBehaviour
         }
 
         bool fullSight = playerAttacker ? AttackerFullSight : DefenderFullSight;
-        notice.text = fullSight ? "" : "LIMITED SENSORS  -  deploy a destroyer or larger for full battlefield coverage";
+        if (notice != null) notice.text = fullSight ? "" : "LIMITED SENSORS  -  deploy a destroyer or larger for full battlefield coverage";
     }
 }
 

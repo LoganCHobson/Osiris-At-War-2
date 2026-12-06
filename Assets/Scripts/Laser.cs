@@ -49,6 +49,7 @@ public class Laser : MonoBehaviour
     public static bool DiagnoseMisses;
     [System.NonSerialized] public Transform intended;
     [System.NonSerialized] public bool intendedIsCraft;
+    [System.NonSerialized] public HardpointHealth focus;
     [System.NonSerialized] public float fireDistance, targetSpeed, shooterSpeed;
     private float closestSqr = float.MaxValue;
     public class MissStats { public int count; public double closest, fireDistance, boltSpeed, targetSpeed, shooterSpeed; public int near, mid, wild, noTarget; }
@@ -156,6 +157,7 @@ public class Laser : MonoBehaviour
         TakeLook();
         LaserSystem.Register(this); // Flown and hit-tested in one batch with every other bolt (see LaserSystem).
         intended = null;
+        focus = null;
         closestSqr = float.MaxValue;
         lastPos = transform.position;
         velocity = transform.forward * speed;
@@ -327,6 +329,12 @@ public class Laser : MonoBehaviour
 
         bool ownHardpoint = hitCollider.TryGetComponent(out HardpointHealth hp) || (hp = hitCollider.GetComponentInParent<HardpointHealth>()) != null;
         bool belowHardpoint = !ownHardpoint && (hp = hitCollider.GetComponentInChildren<HardpointHealth>()) != null;
+        if (craft == null && focus != null && !focus.Destroyed && focus.gameObject.activeInHierarchy && focus.Manager != null && focus.Manager == hitCollider.GetComponentInParent<UnitHealthManager>())
+        {
+            hp = focus;
+            ownHardpoint = true;
+            belowHardpoint = false;
+        }
         if (craft != null) { StatOther++; Tally(3); }
         else if (ownHardpoint) { StatHardpoint++; Tally(0); }
         else if (belowHardpoint) { StatHullFoundHardpointBelow++; Tally(1); }

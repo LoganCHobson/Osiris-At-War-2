@@ -303,6 +303,7 @@ public class GalacticMapEditorWindow : EditorWindow
         GUILayout.Label("Tax", EditorStyles.miniBoldLabel, GUILayout.Width(32));
         GUILayout.Label("Yard", EditorStyles.miniBoldLabel, GUILayout.Width(32));
         GUILayout.Label("Stn", EditorStyles.miniBoldLabel, GUILayout.Width(32));
+        GUILayout.Label("Gnd", EditorStyles.miniBoldLabel, GUILayout.Width(32));
         GUILayout.Label("Lanes", EditorStyles.miniBoldLabel, GUILayout.Width(40));
         EditorGUILayout.EndHorizontal();
 
@@ -333,6 +334,7 @@ public class GalacticMapEditorWindow : EditorWindow
             bool newTax = EditorGUILayout.Toggle(planet.hasTaxOffice, GUILayout.Width(32));
             bool newYard = EditorGUILayout.Toggle(planet.hasCapitalShipyard, GUILayout.Width(32));
             bool newStation = EditorGUILayout.Toggle(planet.hasBattleStation, GUILayout.Width(32));
+            bool newGround = EditorGUILayout.Toggle(planet.hasGroundBattles, GUILayout.Width(32));
             GUILayout.Label(planet.connections.Count(c => c != null).ToString(), GUILayout.Width(40));
 
             EditorGUILayout.EndHorizontal();
@@ -343,19 +345,41 @@ public class GalacticMapEditorWindow : EditorWindow
             }
 
             if (newOwner != planet.owner || newSite != planet.canBuildCapitalShipyard || newTax != planet.hasTaxOffice
-                || newYard != planet.hasCapitalShipyard || newStation != planet.hasBattleStation)
+                || newYard != planet.hasCapitalShipyard || newStation != planet.hasBattleStation || newGround != planet.hasGroundBattles)
             {
                 Undo.RecordObject(planet, "Edit System");
                 planet.canBuildCapitalShipyard = newSite || (newYard && !planet.hasCapitalShipyard);
                 planet.hasTaxOffice = newTax;
                 planet.hasCapitalShipyard = newYard && planet.canBuildCapitalShipyard;
                 planet.hasBattleStation = newStation;
+                planet.hasGroundBattles = newGround;
                 planet.SetOwnership(newOwner);
                 MarkDirty(planet);
             }
         }
 
         GUI.backgroundColor = previous;
+
+        EditorGUILayout.BeginHorizontal();
+        GUILayout.Label("Ground battles", GUILayout.Width(100));
+        if (GUILayout.Button("All but gas giants")) SetGroundBattles(p => p.Appearance.archetype != PlanetArchetype.GasGiant);
+        if (GUILayout.Button("None")) SetGroundBattles(p => false);
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void SetGroundBattles(System.Func<Planet, bool> rule)
+    {
+        Undo.SetCurrentGroupName("Set Ground Battles");
+        int group = Undo.GetCurrentGroup();
+        foreach (Planet planet in planets)
+        {
+            bool value = rule(planet);
+            if (planet.hasGroundBattles == value) continue;
+            Undo.RecordObject(planet, "Set Ground Battles");
+            planet.hasGroundBattles = value;
+            MarkDirty(planet);
+        }
+        Undo.CollapseUndoOperations(group);
     }
 
     private void OnSceneGUI(SceneView view)
@@ -546,6 +570,7 @@ public class GalacticMapEditorWindow : EditorWindow
         planet.hasTaxOffice = false;
         planet.hasCapitalShipyard = false;
         planet.hasBattleStation = false;
+        planet.hasGroundBattles = true;
         planet.SetOwnership(null);
 
         Undo.RegisterCreatedObjectUndo(go, "Add System");

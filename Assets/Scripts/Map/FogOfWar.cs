@@ -14,6 +14,7 @@ public class FogOfWar : MonoBehaviour
     [Header("Reveal Shape")]
     public float planetRevealRadius = 7f;
     public float laneRevealRadius = 3f;
+    public float gapFillRadius = 14f;
     [Range(0.05f, 1f)] public float edgeSoftness = 0.45f;
     public float fadeSpeed = 2.5f;
 
@@ -376,9 +377,86 @@ public class FogOfWar : MonoBehaviour
                     StampSegment(new Vector2(a.x, a.z), new Vector2(b.x, b.z), laneRevealRadius);
                 }
             }
+
+            if (gapFillRadius > 0f) CloseGaps();
         }
 
         maskAnimating = true;
+    }
+
+    private float[] gapGrow;
+    private float[] gapShrink;
+
+    private void CloseGaps()
+    {
+        int count = maskTarget.Length;
+        if (gapGrow == null || gapGrow.Length != count)
+        {
+            gapGrow = new float[count];
+            gapShrink = new float[count];
+        }
+        float cell = (mapSize.x / maskWidth + mapSize.y / maskHeight) * 0.5f;
+        float radius = gapFillRadius;
+        float soft = Mathf.Max(0.001f, planetRevealRadius * edgeSoftness);
+
+        for (int i = 0; i < count; i++) gapGrow[i] = maskTarget[i] >= 0.5f ? 0f : float.MaxValue;
+        Chamfer(gapGrow, cell);
+
+        for (int y = 0; y < maskHeight; y++)
+        {
+            for (int x = 0; x < maskWidth; x++)
+            {
+                int i = y * maskWidth + x;
+                bool grown = gapGrow[i] <= radius;
+                bool border = x == 0 || y == 0 || x == maskWidth - 1 || y == maskHeight - 1;
+                gapShrink[i] = !grown ? 0f : border ? cell : float.MaxValue;
+            }
+        }
+        Chamfer(gapShrink, cell);
+
+        for (int i = 0; i < count; i++)
+        {
+            if (gapShrink[i] <= radius) continue;
+            float value = Mathf.Clamp01((gapShrink[i] - radius) / soft);
+            if (value > maskTarget[i]) maskTarget[i] = value;
+        }
+    }
+
+    private void Chamfer(float[] field, float cell)
+    {
+        float diagonal = cell * 1.41421356f;
+        for (int y = 0; y < maskHeight; y++)
+        {
+            for (int x = 0; x < maskWidth; x++)
+            {
+                int i = y * maskWidth + x;
+                float best = field[i];
+                if (x > 0) best = Mathf.Min(best, field[i - 1] + cell);
+                if (y > 0)
+                {
+                    best = Mathf.Min(best, field[i - maskWidth] + cell);
+                    if (x > 0) best = Mathf.Min(best, field[i - maskWidth - 1] + diagonal);
+                    if (x < maskWidth - 1) best = Mathf.Min(best, field[i - maskWidth + 1] + diagonal);
+                }
+                field[i] = best;
+            }
+        }
+        for (int y = maskHeight - 1; y >= 0; y--)
+        {
+            for (int x = maskWidth - 1; x >= 0; x--)
+            {
+                int i = y * maskWidth + x;
+                float best = field[i];
+                if (x < maskWidth - 1) best = Mathf.Min(best, field[i + 1] + cell);
+                if (y < maskHeight - 1)
+                {
+                    best = Mathf.Min(best, field[i + maskWidth] + cell);
+                    if (x < maskWidth - 1) best = Mathf.Min(best, field[i + maskWidth + 1] + diagonal);
+                    if (x > 0) best = Mathf.Min(best, field[i + maskWidth - 1] + diagonal);
+                }
+                field[i] = best;
+            }
+        }
     }
 
     private void StampSegment(Vector2 a, Vector2 b, float radius)

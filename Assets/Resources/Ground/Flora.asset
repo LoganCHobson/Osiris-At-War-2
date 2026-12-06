@@ -1,0 +1,226 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8aac15b5dd49e745bf463ef87b12077, type: 3}
+  m_Name: Flora
+  m_EditorClassIdentifier: Assembly-CSharp::GroundFlora
+  biomes:
+  - name: Temperate
+    archetypes: 0000000001000000
+    trees:
+    - {fileID: 4732354730057170475, guid: 097be08e726cab34486fed29c78254c8, type: 3}
+    - {fileID: 2567750517413767087, guid: 0007704a8fde033478db571039cbce32, type: 3}
+    - {fileID: 3250664485082999590, guid: e2c36328c8a637c4a854e6178567d3f5, type: 3}
+    shrubs:
+    - {fileID: 1800216097230669099, guid: 5133030edeac15549b98de62f650b966, type: 3}
+    - {fileID: 1681117027215759914, guid: 0549e2199301f454abbf00edb40ea6eb, type: 3}
+    forest: 0.55
+    grass: 0.85
+    baseSurface: 0
+    patchSurface: 1
+    highSurface: 3
+    leaves: {r: 0.22, g: 0.4, b: 0.12, a: 1}
+    leavesFromSoil: 0.35
+    bark: {r: 0.3, g: 0.22, b: 0.15, a: 1}
+  - name: Jungle
+    archetypes: 0600000007000000
+    trees:
+    - {fileID: 6964121336087217014, guid: b9274309e0d0de44dac222a0919801d4, type: 3}
+    - {fileID: 4732354730057170475, guid: 097be08e726cab34486fed29c78254c8, type: 3}
+    - {fileID: 2567750517413767087, guid: 0007704a8fde033478db571039cbce32, type: 3}
+    shrubs:
+    - {fileID: 1800216097230669099, guid: 5133030edeac15549b98de62f650b966, type: 3}
+    - {fileID: 1681117027215759914, guid: 0549e2199301f454abbf00edb40ea6eb, type: 3}
+    forest: 0.8
+    grass: 0.95
+    baseSurface: 8
+    patchSurface: 6
+    highSurface: 2
+    leaves: {r: 0.16, g: 0.42, b: 0.1, a: 1}
+    leavesFromSoil: 0.3
+    bark: {r: 0.26, g: 0.2, b: 0.12, a: 1}
+  - name: Taiga
+    archetypes: 05000000
+    trees:
+    - {fileID: 3250664485082999590, guid: e2c36328c8a637c4a854e6178567d3f5, type: 3}
+    - {fileID: 490055779490621071, guid: 2870a8ce5a6a6f74683e3a38493f8ff9, type: 3}
+    shrubs:
+    - {fileID: 1800216097230669099, guid: 5133030edeac15549b98de62f650b966, type: 3}
+    forest: 0.7
+    grass: 0.5
+    baseSurface: 0
+    patchSurface: 1
+    highSurface: 3
+    leaves: {r: 0.12, g: 0.26, b: 0.13, a: 1}
+    leavesFromSoil: 0.2
+    bark: {r: 0.25, g: 0.18, b: 0.13, a: 1}
+  - name: Tundra
+    archetypes: 04000000
+    trees:
+    - {fileID: 490055779490621071, guid: 2870a8ce5a6a6f74683e3a38493f8ff9, type: 3}
+    - {fileID: 700841319994426070, guid: b1b236850fd3813419a106cceb383c5e, type: 3}
+    shrubs: []
+    forest: 0.25
+    grass: 0.12
+    baseSurface: 3
+    patchSurface: 7
+    highSurface: 3
+    leaves: {r: 0.14, g: 0.24, b: 0.17, a: 1}
+    leavesFromSoil: 0.15
+    bark: {r: 0.24, g: 0.2, b: 0.17, a: 1}
+  - name: Desert
+    archetypes: 02000000
+    trees:
+    - {fileID: 3852403939650138070, guid: e030e8cba68812c409341e64f82a6fde, type: 3}
+    shrubs:
+    - {fileID: 1681117027215759914, guid: 0549e2199301f454abbf00edb40ea6eb, type: 3}
+    forest: 0.06
+    grass: 0
+    baseSurface: 4
+    patchSurface: 9
+    highSurface: 2
+    leaves: {r: 0.3, g: 0.42, b: 0.2, a: 1}
+    leavesFromSoil: 0.15
+    bark: {r: 0.35, g: 0.27, b: 0.18, a: 1}
+  - name: Arid
+    archetypes: 03000000
+    trees:
+    - {fileID: 700841319994426070, guid: b1b236850fd3813419a106cceb383c5e, type: 3}
+    - {fileID: 3852403939650138070, guid: e030e8cba68812c409341e64f82a6fde, type: 3}
+    shrubs:
+    - {fileID: 1681117027215759914, guid: 0549e2199301f454abbf00edb40ea6eb, type: 3}
+    forest: 0.12
+    grass: 0.25
+    baseSurface: 9
+    patchSurface: 1
+    highSurface: 2
+    leaves: {r: 0.4, g: 0.42, b: 0.22, a: 1}
+    leavesFromSoil: 0.4
+    bark: {r: 0.33, g: 0.25, b: 0.17, a: 1}
+  - name: Volcanic
+    archetypes: 09000000
+    trees:
+    - {fileID: 700841319994426070, guid: b1b236850fd3813419a106cceb383c5e, type: 3}
+    shrubs: []
+    forest: 0.05
+    grass: 0
+    baseSurface: 5
+    patchSurface: 7
+    highSurface: 2
+    leaves: {r: 0.2, g: 0.18, b: 0.15, a: 1}
+    leavesFromSoil: 0
+    bark: {r: 0.12, g: 0.1, b: 0.09, a: 1}
+  - name: Barren
+    archetypes: 0a000000
+    trees: []
+    shrubs: []
+    forest: 0
+    grass: 0
+    baseSurface: 7
+    patchSurface: 1
+    highSurface: 2
+    leaves: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    leavesFromSoil: 0
+    bark: {r: 0.3, g: 0.22, b: 0.15, a: 1}
+  - name: Toxic
+    archetypes: 0b000000
+    trees:
+    - {fileID: 3525278657122772131, guid: 240f3e87f5e002e4c94662c494d3e178, type: 3}
+    - {fileID: 700841319994426070, guid: b1b236850fd3813419a106cceb383c5e, type: 3}
+    shrubs:
+    - {fileID: 1800216097230669099, guid: 5133030edeac15549b98de62f650b966, type: 3}
+    forest: 0.3
+    grass: 0.2
+    baseSurface: 6
+    patchSurface: 9
+    highSurface: 2
+    leaves: {r: 0.45, g: 0.5, b: 0.14, a: 1}
+    leavesFromSoil: 0.25
+    bark: {r: 0.22, g: 0.2, b: 0.15, a: 1}
+  - name: Exotic
+    archetypes: 0d000000
+    trees:
+    - {fileID: 3525278657122772131, guid: 240f3e87f5e002e4c94662c494d3e178, type: 3}
+    shrubs:
+    - {fileID: 1800216097230669099, guid: 5133030edeac15549b98de62f650b966, type: 3}
+    - {fileID: 1681117027215759914, guid: 0549e2199301f454abbf00edb40ea6eb, type: 3}
+    forest: 0.45
+    grass: 0.4
+    baseSurface: 8
+    patchSurface: 1
+    highSurface: 3
+    leaves: {r: 0.5, g: 0.2, b: 0.55, a: 1}
+    leavesFromSoil: 0.25
+    bark: {r: 0.25, g: 0.2, b: 0.28, a: 1}
+  surfaces:
+  - surface: 0
+    albedo: {fileID: 2800000, guid: 5e85a252271f9aa45af823bee44fea8f, type: 3}
+    normal: {fileID: 2800000, guid: 9f92ae0244be03846a68646c52dc9165, type: 3}
+    tile: 7
+    photoHue: 0.35
+    contrast: 1
+  - surface: 1
+    albedo: {fileID: 2800000, guid: aab488498be20004caea7fe74a4cffa3, type: 3}
+    normal: {fileID: 2800000, guid: 743aaab1ad6b15b4389199be3a3c4b8d, type: 3}
+    tile: 9
+    photoHue: 0.3
+    contrast: 1
+  - surface: 2
+    albedo: {fileID: 2800000, guid: 226765b8ff9bd394aaacab6dcb496cb9, type: 3}
+    normal: {fileID: 2800000, guid: 4a4ea5f7bded71c4e843cb97fd5a811f, type: 3}
+    tile: 14
+    photoHue: 0.15
+    contrast: 1.1
+  - surface: 3
+    albedo: {fileID: 2800000, guid: d1bd35a014731794f9da1dddc3dfa430, type: 3}
+    normal: {fileID: 2800000, guid: 4ba54b041bebe2b499df04a1f9ee0b3a, type: 3}
+    tile: 12
+    photoHue: 0.1
+    contrast: 1.2
+  - surface: 4
+    albedo: {fileID: 2800000, guid: a76bde6cde5248f4f8c3dff58c955b1f, type: 3}
+    normal: {fileID: 2800000, guid: 9fec68446f6921b49b0adaddb07438dc, type: 3}
+    tile: 10
+    photoHue: 0.2
+    contrast: 1.3
+  - surface: 5
+    albedo: {fileID: 2800000, guid: b821dd8727eaa904e9a058c0eb4a5a80, type: 3}
+    normal: {fileID: 2800000, guid: 48f9d7706ca0e074399540eeff388792, type: 3}
+    tile: 9
+    photoHue: 0.05
+    contrast: 1
+  - surface: 6
+    albedo: {fileID: 2800000, guid: 3d5c3a760b9074f4692885bd4925e0cb, type: 3}
+    normal: {fileID: 2800000, guid: 80036998b446436439f15291dbb03f1f, type: 3}
+    tile: 9
+    photoHue: 0.2
+    contrast: 1.4
+  - surface: 7
+    albedo: {fileID: 2800000, guid: b821dd8727eaa904e9a058c0eb4a5a80, type: 3}
+    normal: {fileID: 2800000, guid: 48f9d7706ca0e074399540eeff388792, type: 3}
+    tile: 7
+    photoHue: 0.15
+    contrast: 1
+  - surface: 8
+    albedo: {fileID: 2800000, guid: 6fbaaea63c2dea847a9c509b1a18e5f0, type: 3}
+    normal: {fileID: 2800000, guid: c050336176cf9a943b15801893d83faa, type: 3}
+    tile: 8
+    photoHue: 0.45
+    contrast: 1
+  - surface: 9
+    albedo: {fileID: 2800000, guid: a94c2beab67a8ee4787a9f025bcd8f75, type: 3}
+    normal: {fileID: 2800000, guid: e7e883e7f3fd9ec409363f932a156761, type: 3}
+    tile: 12
+    photoHue: 0.1
+    contrast: 1.1
+  pebbles:
+  - {fileID: 2733727704394589988, guid: d89e4f3648ea6864f980babe7da167b4, type: 3}
+  terrainMaterial: {fileID: 2100000, guid: 0e607630d558e5045af2418789cefdc9, type: 2}

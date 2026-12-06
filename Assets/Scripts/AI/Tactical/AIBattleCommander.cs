@@ -152,7 +152,7 @@ public partial class AIBattleCommander : MonoBehaviour
         foreach (ShipEntry ship in order)
         {
             if (chosen.Count > 0 && power >= wantedPower) break;
-            if (ship.populationCost > room) continue;
+            if (ship.populationCost > room || HoldTransport(ship)) continue;
             chosen.Add(ship);
             room -= ship.populationCost;
             power += ship.combatPower;
@@ -214,6 +214,9 @@ public partial class AIBattleCommander : MonoBehaviour
         return population;
     }
 
+    private bool HoldTransport(ShipEntry ship) =>
+        ship.IsTransport && (units.Count > 0 || reserve.Exists(r => r != null && !r.IsTransport));
+
     private List<ShipEntry> TakeDeployable()
     {
         List<ShipEntry> deployable = new List<ShipEntry>();
@@ -221,7 +224,7 @@ public partial class AIBattleCommander : MonoBehaviour
 
         foreach (ShipEntry ship in reserve)
         {
-            if (ship == null || ship.populationCost > room) continue;
+            if (ship == null || ship.populationCost > room || HoldTransport(ship)) continue;
             deployable.Add(ship);
             room -= ship.populationCost;
         }

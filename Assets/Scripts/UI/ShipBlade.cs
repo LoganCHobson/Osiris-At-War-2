@@ -4,34 +4,29 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// The battle's ship info blade: slides in from the right edge when a ship has been hovered for a moment
-// (see ShipHover) or a reinforcement icon is hovered, so you know what you're looking at. Shows the ship's name, side and role, live
-// hull, shields, hardpoints left and what it's shooting at, and its stat sheet.
 public class ShipBlade : MonoBehaviour
 {
     public const float HoverDelay = 0.6f;
 
-    private const float Width = 400f;
+    public const float Width = 400f;
     private const float SlideTime = 0.18f;
     private const float RefreshInterval = 0.2f;
-    private static readonly Color HullColor = new Color(0.55f, 0.9f, 0.6f);
-    private static readonly Color ShieldColor = new Color(0.45f, 0.75f, 1f);
 
     private static ShipBlade instance;
 
-    private RectTransform panel;
-    private TMP_Text title;
-    private TMP_Text subtitle;
-    private RectTransform hullRow;
-    private RectTransform hullFill;
-    private TMP_Text hullText;
-    private RectTransform shieldRow;
-    private RectTransform shieldFill;
-    private TMP_Text shieldText;
-    private TMP_Text body;
-    private RectTransform heroRow;
-    private Image heroPortrait;
-    private TMP_Text heroText;
+    public RectTransform panel;
+    public TMP_Text title;
+    public TMP_Text subtitle;
+    public RectTransform hullRow;
+    public RectTransform hullFill;
+    public TMP_Text hullText;
+    public RectTransform shieldRow;
+    public RectTransform shieldFill;
+    public TMP_Text shieldText;
+    public TMP_Text body;
+    public RectTransform heroRow;
+    public Image heroPortrait;
+    public TMP_Text heroText;
 
     private Ship ship;
     private UnitHealthManager live;
@@ -44,8 +39,8 @@ public class ShipBlade : MonoBehaviour
     public static void Show(Ship ship, UnitHealthManager live = null)
     {
         if (ship == null) return;
-        if (instance == null) instance = Create();
-        instance.Bind(ship, live);
+        if (instance == null) instance = UIPrefabs.Spawn<ShipBlade>("ShipBlade");
+        if (instance != null) instance.Bind(ship, live);
     }
 
     public static void Hide()
@@ -53,12 +48,9 @@ public class ShipBlade : MonoBehaviour
         if (instance != null) instance.wanted = false;
     }
 
-    private static ShipBlade Create()
+    private void Awake()
     {
-        Canvas canvas = UIKit.Canvas("ShipBladeCanvas", 60); // Lives in the current scene.
-        ShipBlade blade = canvas.gameObject.AddComponent<ShipBlade>();
-        blade.Build(canvas.transform);
-        return blade;
+        panel.gameObject.SetActive(false);
     }
 
     private void Bind(Ship newShip, UnitHealthManager newLive)
@@ -191,7 +183,6 @@ public class ShipBlade : MonoBehaviour
         return unit.sourceShip != null ? ShipInfo.Name(unit.sourceShip) : unit.name.Replace("(Clone)", "");
     }
 
-    // The ship its main guns are aiming at, if any.
     private static UnitHealthManager CurrentTarget(UnitHealthManager unit)
     {
         foreach (TurretController gun in unit.GetComponentsInChildren<TurretController>())
@@ -217,75 +208,5 @@ public class ShipBlade : MonoBehaviour
     {
         fill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1f);
         label.text = text;
-    }
-
-    // ---------------- Layout ----------------
-
-    private void Build(Transform canvas)
-    {
-        panel = UIKit.Rect("ShipBlade", canvas, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(Width + 24f, 0f), new Vector2(Width, 0f));
-        UIKit.Image(panel, UIKit.PanelColor);
-        RectTransform edge = UIKit.Rect("Edge", panel, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(3f, 0f));
-        UIKit.Image(edge, UIKit.Accent);
-
-        VerticalLayoutGroup layout = panel.gameObject.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(26, 22, 20, 22);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandHeight = false;
-        panel.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        title = Label(panel, 30f, UIKit.TextColor);
-        title.fontStyle = FontStyles.Bold;
-        subtitle = Label(panel, 15f, UIKit.MutedColor);
-        subtitle.textWrappingMode = TextWrappingModes.Normal;
-
-        heroRow = UIKit.Rect("Hero", panel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        heroRow.gameObject.AddComponent<LayoutElement>().preferredHeight = 112f;
-        RectTransform portraitRect = UIKit.Rect("Portrait", heroRow, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(108f, 108f));
-        heroPortrait = UIKit.Image(portraitRect, Color.white);
-        heroPortrait.preserveAspect = true;
-        heroText = UIKit.Text(heroRow, "", 17f, UIKit.TextColor, TextAlignmentOptions.MidlineLeft);
-        heroText.rectTransform.offsetMin = new Vector2(122f, 0f);
-        heroText.textWrappingMode = TextWrappingModes.Normal;
-        heroText.richText = true;
-        heroRow.gameObject.SetActive(false);
-
-        hullRow = Bar(panel, "HULL", HullColor, out hullFill, out hullText);
-        shieldRow = Bar(panel, "SHIELDS", ShieldColor, out shieldFill, out shieldText);
-
-        body = Label(panel, 18f, UIKit.TextColor);
-        body.lineSpacing = 6f;
-        body.textWrappingMode = TextWrappingModes.Normal;
-
-        panel.gameObject.SetActive(false);
-    }
-
-    private static TMP_Text Label(RectTransform parent, float size, Color color)
-    {
-        RectTransform rect = UIKit.Rect("Label", parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        TextMeshProUGUI text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-        text.fontSize = size;
-        text.color = color;
-        text.richText = true;
-        text.raycastTarget = false;
-        return text;
-    }
-
-    private static RectTransform Bar(RectTransform parent, string label, Color color, out RectTransform fill, out TMP_Text value)
-    {
-        RectTransform row = UIKit.Rect(label, parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        row.gameObject.AddComponent<LayoutElement>().preferredHeight = 40f;
-
-        TMP_Text name = UIKit.Text(row, label, 13f, UIKit.MutedColor, TextAlignmentOptions.TopLeft);
-        name.characterSpacing = 6f;
-        value = UIKit.Text(row, "", 15f, UIKit.TextColor, TextAlignmentOptions.TopRight);
-
-        RectTransform track = UIKit.Rect("Track", row, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(0f, 8f));
-        UIKit.Image(track, new Color(1f, 1f, 1f, 0.1f));
-        fill = UIKit.Rect("Fill", track, Vector2.zero, new Vector2(1f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
-        UIKit.Image(fill, color);
-        return row;
     }
 }

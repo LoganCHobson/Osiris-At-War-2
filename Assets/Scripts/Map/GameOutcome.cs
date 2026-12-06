@@ -1,19 +1,15 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Win and lose conditions, checked on the galactic map. Victory: the player holds every system in the galaxy.
-// Defeat: the player has lost every system, or has no ships left and no capital shipyard to build more.
-// Shows a Victory or Defeat screen and freezes the game. After a victory the player can keep playing.
 public class GameOutcome : MonoBehaviour
 {
     private const float CheckInterval = 0.5f;
 
-    private static GalacticState victoryShownFor; // The campaign whose victory was already shown (a new or loaded one starts fresh).
+    private static GalacticState victoryShownFor;
+
+    public GameOutcomeView view;
 
     private Faction player;
-    private Canvas canvas;
-    private RectTransform window;
     private float nextCheckAt;
     private int startFrame;
 
@@ -30,12 +26,16 @@ public class GameOutcome : MonoBehaviour
     {
         if (scene.name != "GalacticMap") return;
         if (FindFirstObjectByType<GameOutcome>() != null) return;
-        new GameObject("GameOutcome").AddComponent<GameOutcome>();
+        UIPrefabs.Spawn<GameOutcome>("GameOutcome");
     }
 
     private void Start()
     {
         startFrame = Time.frameCount;
+        view.canvas.SetActive(false);
+        view.keepPlaying.button.onClick.AddListener(Hide);
+        view.loadGame.button.onClick.AddListener(OpenLoad);
+        view.mainMenu.button.onClick.AddListener(SaveSystem.ReturnToMainMenu);
     }
 
     private void OnDestroy()
@@ -46,7 +46,7 @@ public class GameOutcome : MonoBehaviour
 
     private void Update()
     {
-        if (IsShowing || Time.frameCount < startFrame + 2) return; // Let the map restore the galaxy and any battle result first.
+        if (IsShowing || Time.frameCount < startFrame + 2) return;
         if (Time.unscaledTime < nextCheckAt) return;
         nextCheckAt = Time.unscaledTime + CheckInterval;
 
@@ -82,7 +82,6 @@ public class GameOutcome : MonoBehaviour
         }
     }
 
-    // From the map, or from the campaign's treasuries once the player has nothing left on it.
     private static Faction FindPlayerFaction()
     {
         foreach (Planet planet in Planet.All)
@@ -111,47 +110,30 @@ public class GameOutcome : MonoBehaviour
         FleetPanel.Instance?.Hide();
         PlanetBuildPanel.Instance?.Hide();
 
-        canvas = UIKit.Canvas("OutcomeCanvas", 950, transform);
-        RectTransform root = UIKit.Fill("Outcome", canvas.transform);
-        UIKit.Image(root, UIKit.Dim, true);
-
-        window = UIKit.Rect("Window", root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640f, 440f));
-        UIKit.Image(window, UIKit.PanelColor, true);
-
         Color accent = victory ? UIKit.Accent : new Color(0.9f, 0.32f, 0.28f);
-
-        RectTransform header = UIKit.Rect("Header", window, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(0f, 110f));
-        TMP_Text title = UIKit.Text(header, victory ? "VICTORY" : "DEFEAT", 64f, accent, TextAlignmentOptions.Center);
-        title.characterSpacing = 22f;
-        title.fontStyle = FontStyles.Bold;
-
-        RectTransform rule = UIKit.Rect("Rule", window, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -135f), new Vector2(340f, 2f));
-        UIKit.Image(rule, new Color(accent.r, accent.g, accent.b, 0.6f));
-
-        RectTransform textArea = UIKit.Rect("Reason", window, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -155f), new Vector2(-80f, 90f));
-        TMP_Text text = UIKit.Text(textArea, reason, 28f, UIKit.TextColor, TextAlignmentOptions.Center);
-        text.textWrappingMode = TextWrappingModes.Normal;
-
-        RectTransform list = UIKit.Rect("Buttons", window, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(380f, 140f));
-        UIKit.List(list, 10f);
-        if (victory) UIKit.MenuButton(list, "KEEP PLAYING", 32f, new Vector2(380f, 62f), Hide);
-        else UIKit.MenuButton(list, "LOAD GAME", 32f, new Vector2(380f, 62f), OpenLoad);
-        UIKit.MenuButton(list, "MAIN MENU", 32f, new Vector2(380f, 62f), SaveSystem.ReturnToMainMenu);
+        view.title.text = victory ? "VICTORY" : "DEFEAT";
+        view.title.color = accent;
+        view.rule.color = new Color(accent.r, accent.g, accent.b, 0.6f);
+        view.reason.text = reason;
+        view.keepPlaying.gameObject.SetActive(victory);
+        view.loadGame.gameObject.SetActive(!victory);
+        view.window.gameObject.SetActive(true);
+        view.canvas.SetActive(true);
     }
 
     private void Hide()
     {
         IsShowing = false;
         GameSpeed.SetMenuPaused(false);
-        if (canvas != null) Destroy(canvas.gameObject);
+        view.canvas.SetActive(false);
     }
 
     private void OpenLoad()
     {
-        window.gameObject.SetActive(false);
-        SaveLoadPanel.Open(canvas.transform, SaveLoadPanel.Mode.Load, false, () =>
+        view.window.gameObject.SetActive(false);
+        SaveLoadPanel.Open(view.canvas.transform, SaveLoadPanel.Mode.Load, false, () =>
         {
-            if (window != null) window.gameObject.SetActive(true);
+            if (view != null) view.window.gameObject.SetActive(true);
         });
     }
 }

@@ -15,10 +15,12 @@ public class GalacticSim : MonoBehaviour
     public float galacticSeconds = 1200f;
     public float speed = 10f;
     public bool legacy;
+    public bool noGround;
     public int seed = 12345;
     public string reportPath;
 
     private int battles, retreats, destroyedFleets, captures;
+    private int sieges, assaults, assaultsWon, groundCaptures;
     private float powerLost;
     private readonly List<float> pinnedShares = new List<float>();
     private float worstPinnedShare;
@@ -32,6 +34,10 @@ public class GalacticSim : MonoBehaviour
         FactionBrain.LegacyDefense = legacy;
         GalacticEvents.BattleResolved += OnBattle;
         GalacticEvents.PlanetCaptured += OnCapture;
+        GroundWar.Enabled = !noGround;
+        GroundWar.PromptPlayer = false;
+        GroundWar.SiegeBegun += OnSiege;
+        GroundWar.AssaultResolved += OnAssault;
 
         yield return null;
         GameSpeed.SetSpeed(speed);
@@ -73,6 +79,15 @@ public class GalacticSim : MonoBehaviour
     }
 
     private void OnCapture(Planet planet, Faction from, Faction to) => captures++;
+
+    private void OnSiege(Planet planet, Faction attacker) => sieges++;
+
+    private void OnAssault(GroundBattleReport report)
+    {
+        assaults++;
+        if (report.attackerWon) assaultsWon++;
+        if (report.planetCaptured) groundCaptures++;
+    }
 
     // For each faction: the share of its navy assigned to its single biggest guard post, and which guards are
     // in a standoff. Also how long each guard post has held its current threat.
@@ -128,8 +143,15 @@ public class GalacticSim : MonoBehaviour
     private string Report()
     {
         StringBuilder sb = new StringBuilder();
-        sb.AppendLine($"GALACTIC SIM  rules={(legacy ? "legacy" : "new")}  seed {seed}  {galacticSeconds:F0} galactic s at x{speed}");
+        sb.AppendLine($"GALACTIC SIM  rules={(legacy ? "legacy" : "new")}  ground={(noGround ? "off" : "on")}  seed {seed}  {galacticSeconds:F0} galactic s at x{speed}");
         sb.AppendLine($"battles {battles}  retreated {retreats}  destroyed {destroyedFleets}  power lost {powerLost:F0}  planets captured {captures}");
+        sb.AppendLine($"ground: sieges begun {sieges}  assaults {assaults} (won {assaultsWon})  planets taken on the ground {groundCaptures}  contested now {Planet.All.Count(GroundWar.IsContested)}");
+        foreach (Faction faction in Planet.All.Select(p => p.owner).Where(f => f != null).Distinct())
+        {
+            int regiments = GalacticFleet.All.Where(f => f != null && f.faction == faction).Sum(f => f.ships.Count(s => s != null && s.IsTransport))
+                + Planet.All.SelectMany(p => p.Sectors).Where(s => s.owner == faction).Sum(s => s.troops.Count(a => !a.IsMilitia));
+            sb.AppendLine($"  {faction.name}: planets {Planet.All.Count(p => p.owner == faction)}  regiments {regiments}");
+        }
         float meanPinned = pinnedShares.Count > 0 ? pinnedShares.Average() : 0f;
         sb.AppendLine($"navy at the single biggest guard post: mean {meanPinned:P0}  worst {worstPinnedShare:P0}");
         sb.AppendLine($"guard samples in a standoff: {standoffSamples} of {samples}");
@@ -159,5 +181,7 @@ public class GalacticSim : MonoBehaviour
     {
         GalacticEvents.BattleResolved -= OnBattle;
         GalacticEvents.PlanetCaptured -= OnCapture;
+        GroundWar.SiegeBegun -= OnSiege;
+        GroundWar.AssaultResolved -= OnAssault;
     }
 }

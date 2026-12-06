@@ -406,6 +406,12 @@ public class Fighter : MonoBehaviour
 
     private float HoldCapture => Mathf.Max(holdRadius, 32f);
 
+    public void ResetAim()
+    {
+        aim = null;
+        phase = Phase.Approach;
+    }
+
     private Vector3 FightPoint()
     {
         if (squadron.EnemySquadron != null)

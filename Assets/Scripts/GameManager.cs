@@ -112,6 +112,12 @@ public class GameManager : MonoBehaviour
             SpawnPlanetDefense(DefensePrefab(context.defenderFaction, shipyard: false), battleStationLocalOffset, isShipyardBonus: false, isBattleStation: true);
         }
 
+        if (!context.isSkirmish && context.batterySide >= 0)
+        {
+            bool batteryAttacks = context.batterySide == 0;
+            PlanetaryDefense.Create(batteryAttacks, context.batteryAvanti, batteryAttacks ? attackerIsPlayer : defenderIsPlayer);
+        }
+
         // The warlord admiral opposite opens a channel (campaign battles; skirmish has no rivals).
         if (!context.isSkirmish)
         {
@@ -260,17 +266,18 @@ public class GameManager : MonoBehaviour
     {
         if (attackerSide)
         {
-            if (roster.Count > 0)
+            ShipEntry first = roster.Find(s => s != null && !s.IsTransport) ?? (roster.Count > 0 ? roster[0] : null);
+            if (first != null)
             {
                 Vector3 position = attackerShipSpawnPoint != null ? attackerShipSpawnPoint.position : Vector3.zero;
                 Quaternion rotation = attackerShipSpawnPoint != null ? attackerShipSpawnPoint.rotation : Quaternion.identity;
-                BattleDeployment.Placement lead = BattleDeployment.Arrange(new[] { roster[0] }, roster[0], position, rotation * Vector3.forward)[0];
-                SpawnShip(roster[0], lead.position, rotation, true);
+                BattleDeployment.Placement lead = BattleDeployment.Arrange(new[] { first }, first, position, rotation * Vector3.forward)[0];
+                SpawnShip(first, lead.position, rotation, true);
             }
 
-            for (int i = 1; i < roster.Count; i++)
+            foreach (ShipEntry ship in roster)
             {
-                AddReinforcement(roster[i]);
+                if (ship != first) AddReinforcement(ship);
             }
             return;
         }
@@ -280,11 +287,16 @@ public class GameManager : MonoBehaviour
 
         List<ShipEntry> deploying = new List<ShipEntry>();
         int population = 0;
+        bool hasWarships = roster.Exists(s => s != null && s.type != null && !s.IsTransport);
         foreach (ShipEntry ship in roster)
         {
             if (ship == null || ship.type == null) continue;
 
-            if (population + ship.populationCost <= populationCap)
+            if (hasWarships && ship.IsTransport)
+            {
+                AddReinforcement(ship);
+            }
+            else if (population + ship.populationCost <= populationCap)
             {
                 deploying.Add(ship);
                 population += ship.populationCost;

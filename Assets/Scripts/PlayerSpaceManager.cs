@@ -77,7 +77,7 @@ public class PlayerSpaceManager : MonoBehaviour
     {
         if (hardpointOverlay == null)
         {
-            hardpointOverlay = new GameObject("HardpointOverlay").AddComponent<HardpointOverlay>();
+            hardpointOverlay = UIPrefabs.Spawn<HardpointOverlay>("HardpointOverlay");
             new GameObject("PlaneShadows").AddComponent<PlaneShadows>(); // Depth cue: where every ship sits over the plane.
         }
         if (PlayerRetreating) hardpointOverlay.HideAll();

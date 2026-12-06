@@ -28,7 +28,7 @@ public class HardpointHealth : MonoBehaviour, IPointerEnterHandler, IPointerExit
     }
 
     // Hardpoints added mid-battle (HardpointFactory, shield generators) can be hit before their Start runs.
-    private UnitHealthManager Manager => healthManager != null ? healthManager : healthManager = GetComponentInParent<UnitHealthManager>();
+    public UnitHealthManager Manager => healthManager != null ? healthManager : healthManager = GetComponentInParent<UnitHealthManager>();
 
     private bool destroyed;
     public bool Destroyed => destroyed;

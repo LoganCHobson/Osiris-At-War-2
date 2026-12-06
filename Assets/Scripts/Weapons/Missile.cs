@@ -43,6 +43,7 @@ public class Missile : MonoBehaviour
     private HardpointHealth targetHardpoint;
     private UnitHealthManager targetShip;
     private HardpointManager targetHardpoints;
+    private bool ordered;
     private Vector3 velocity;
     private Vector3 lastPos;
     private float age;
@@ -107,7 +108,7 @@ public class Missile : MonoBehaviour
         return nearest;
     }
 
-    public static Missile Fire(MissileArsenal.Warhead warhead, Vector3 position, Vector3 direction, UnitHealthManager targetShip, int ownerLayer, LayerMask hostileMask, float lifetime)
+    public static Missile Fire(MissileArsenal.Warhead warhead, Vector3 position, Vector3 direction, UnitHealthManager targetShip, int ownerLayer, LayerMask hostileMask, float lifetime, Transform aim = null)
     {
         if (warhead == null || targetShip == null || !Ready()) return null;
 
@@ -115,7 +116,7 @@ public class Missile : MonoBehaviour
         while (pool.Count > 0 && missile == null) missile = pool.Pop();
         if (missile == null) missile = Create();
 
-        missile.Arm(warhead, position, direction, targetShip, ownerLayer, hostileMask, lifetime);
+        missile.Arm(warhead, position, direction, targetShip, ownerLayer, hostileMask, lifetime, aim);
         return missile;
     }
 
@@ -170,7 +171,7 @@ public class Missile : MonoBehaviour
         : warhead.name.Contains("Mini") ? DamageLedger.Weapon.MiniMissile
         : !warhead.passesThroughShields ? DamageLedger.Weapon.Torpedo : DamageLedger.Weapon.Missile;
 
-    private void Arm(MissileArsenal.Warhead armed, Vector3 position, Vector3 direction, UnitHealthManager ship, int owner, LayerMask hostile, float life)
+    private void Arm(MissileArsenal.Warhead armed, Vector3 position, Vector3 direction, UnitHealthManager ship, int owner, LayerMask hostile, float life, Transform aim)
     {
         source = null;
         warhead = armed;
@@ -178,7 +179,9 @@ public class Missile : MonoBehaviour
         hostileMask = hostile;
         targetShip = ship;
         targetHardpoints = ship.GetComponent<HardpointManager>();
-        SetTarget(targetHardpoints != null ? targetHardpoints.GetRandomHardpoint() : ship.transform);
+        HardpointHealth aimed = aim != null && aim.gameObject.activeInHierarchy ? aim.GetComponentInParent<HardpointHealth>() : null;
+        ordered = aimed != null && targetHardpoints != null && targetHardpoints.hardpoints.Contains(aimed);
+        SetTarget(ordered ? aimed.transform : targetHardpoints != null ? targetHardpoints.GetRandomHardpoint() : ship.transform);
 
         if (direction.sqrMagnitude < 0.0001f) direction = Vector3.up;
         velocity = direction.normalized * warhead.speed * 0.35f;
@@ -282,6 +285,7 @@ public class Missile : MonoBehaviour
         bool hardpointLost = target == null || !target.gameObject.activeInHierarchy
             || (targetHardpoint != null && targetHardpoints != null && !targetHardpoints.hardpoints.Contains(targetHardpoint));
         if (!hardpointLost) return;
+        ordered = false;
 
         bool shipAlive = targetShip != null && !targetShip.IsDead && targetHardpoints != null && targetHardpoints.hardpoints.Count > 0;
         SetTarget(shipAlive ? targetHardpoints.GetRandomHardpoint() : null);
@@ -345,7 +349,7 @@ public class Missile : MonoBehaviour
 
         // Guided: a hull hit on the ship it was chasing lands on the hardpoint it was aiming for.
         bool aimedHardpointAlive = targetHardpoint != null && targetHardpoints != null && targetHardpoints.hardpoints.Contains(targetHardpoint);
-        if (hardpoint == null && ship == targetShip && aimedHardpointAlive) hardpoint = targetHardpoint;
+        if ((hardpoint == null || ordered) && ship == targetShip && aimedHardpointAlive) hardpoint = targetHardpoint;
 
         Struck++;
         HullScarring.Impact(hitCollider, point, Velocity, damage);

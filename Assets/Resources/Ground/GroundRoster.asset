@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e710f4ccb021d374887701160edece24, type: 3}
+  m_Name: GroundRoster
+  m_EditorClassIdentifier: Assembly-CSharp::GroundRoster
+  regiments:
+  - {fileID: 11400000, guid: a28419d0e68513442b16dd55729feefe, type: 2}
+  - {fileID: 11400000, guid: 331bf67893d64124aa0d646326729dca, type: 2}
+  - {fileID: 11400000, guid: 5860775b6be351249b4cc81d83c8c7e8, type: 2}
+  - {fileID: 11400000, guid: 7da77e56ac6bbff4fa3a20be9c1edb8c, type: 2}
+  - {fileID: 11400000, guid: 1ae8485cd0f8c6540abbb41ab06b1782, type: 2}
+  - {fileID: 11400000, guid: fce7553ee80116444993011688ad4fdd, type: 2}
+  - {fileID: 11400000, guid: 0e6bf1d21addf3147a5921d5bed0da8c, type: 2}
+  - {fileID: 11400000, guid: 6869061b60237c147b53bca96e592776, type: 2}
+  - {fileID: 11400000, guid: 5c8a2ed9706c8134285f1fbb9c43c72e, type: 2}
+  - {fileID: 11400000, guid: c696d5c8a3b2c954fabfd089b51f6785, type: 2}
+  - {fileID: 11400000, guid: b4d54a72c528cab4591380e9affa36fc, type: 2}
+  - {fileID: 11400000, guid: a68a5f8b6721c3849acc41b4afbe0220, type: 2}
+  - {fileID: 11400000, guid: 549c25c682f227445a5d0553836974e8, type: 2}
+  - {fileID: 11400000, guid: d27502699f7fec44289c45bcdb935036, type: 2}
+  humanTransport: {fileID: 5153273822213105107, guid: 8c30cbe4e6a3eae449f7bb4f3b75e2f8, type: 3}
+  avantiTransport: {fileID: 8129062857614670492, guid: 80ba7c95b79824e409c0c57e67e65c3f, type: 3}
+  partisans: {fileID: 11400000, guid: 7744a2608743ee94bb74438af4674c36, type: 2}
+  beasts: {fileID: 11400000, guid: b4b0cff6ce9093c4c85c358f03fbb81f, type: 2}
+  humanCivilians: {fileID: 11400000, guid: 3fc90fbae8ce42f42b5df5addb731716, type: 2}

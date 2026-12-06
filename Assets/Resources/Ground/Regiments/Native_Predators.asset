@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c7dcca31add8e04198a7518ad9f1f45, type: 3}
+  m_Name: Native_Predators
+  m_EditorClassIdentifier: Assembly-CSharp::RegimentType
+  displayName: Native Predators
+  description: Local wildlife that attacks anything nearby.
+  role: 0
+  cost: 0
+  buildTime: 0
+  power: 60
+  populationCost: 0
+  avanti: 0
+  militia: 0
+  modelPrefab: {fileID: 8685693866554345901, guid: ea104e40a7ca92b4a86b472823ac3077, type: 3}
+  squadSize: 3
+  modelHealth: 220
+  damage: 18
+  fireInterval: 1.4
+  range: 4
+  speed: 7
+  armor: 0.2
+  splash: 0
+  formationSpacing: 2.4
+  sight: 22
+  abilities: 
+  trainable: 0
+  hover: 0
+  walker: 0
+  mechanical: 0
+  carryCapacity: 0
+  commander: 0
+  beast: 1
+  civilian: 0
+  partisan: 0
+  shield: 0

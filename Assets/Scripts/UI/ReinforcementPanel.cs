@@ -53,6 +53,8 @@ public class ReinforcementPanel : MonoBehaviour
             {
                 count += Mathf.Max(1, icon.Count);
             }
+            GroundReserveIcon reserve = child.GetComponent<GroundReserveIcon>();
+            if (reserve != null) count += Mathf.Max(1, reserve.Count);
         }
         return count;
     }

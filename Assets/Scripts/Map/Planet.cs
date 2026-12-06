@@ -27,7 +27,11 @@ public class Planet : MonoBehaviour
     [Tooltip("Shipyard tier: 1 Light Frigate Yard, 2 Heavy Cruiser Yard, 3 Capital Shipyard. 0 with a yard = 2 (a yard from before tiers).")]
     public int shipyardTier;
     public bool hasBattleStation;
+    [Tooltip("Ground battles are fought here. Gas giants never have them; without them, winning orbit takes the planet.")]
+    public bool hasGroundBattles = true;
     public List<ShipBuildOrder> shipBuildQueue = new List<ShipBuildOrder>();
+
+    public bool GroundBattlesEnabled => hasGroundBattles && Appearance.archetype != PlanetArchetype.GasGiant;
 
     public bool IsShipyardSite => canBuildCapitalShipyard || hasCapitalShipyard;
 
@@ -40,7 +44,104 @@ public class Planet : MonoBehaviour
         shipyardTier = Mathf.Clamp(tier, 0, Shipyards.MaxTier);
     }
 
+    public const float StationBuildTime = 90f;
+    public const float ShipyardBuildTime = 75f;
+    public const float ShipyardUpgradeTime = 60f;
+    public const float ContestedLockout = 60f;
+
+    [System.NonSerialized] public bool pendingStation;
+    [System.NonSerialized] public int pendingYardTier;
+    [System.NonSerialized] public float constructionRemaining;
+    [System.NonSerialized] public float constructionTotal;
+    [System.NonSerialized] public float lastHostileAt = float.NegativeInfinity;
+
+    public bool UnderConstruction => pendingStation || pendingYardTier > 0;
+    public float LockoutLeft => Mathf.Max(0f, ContestedLockout - (Time.time - lastHostileAt));
+
+    public void StartStation()
+    {
+        pendingStation = true;
+        constructionTotal = constructionRemaining = StationBuildTime;
+    }
+
+    public void StartShipyard(int tier)
+    {
+        pendingYardTier = Mathf.Clamp(tier, 1, Shipyards.MaxTier);
+        constructionTotal = constructionRemaining = tier <= 1 ? ShipyardBuildTime : ShipyardUpgradeTime;
+    }
+
+    public int ConstructionCost => pendingStation ? BattleStationCost
+        : pendingYardTier == 1 ? Shipyards.BuildCost
+        : pendingYardTier > 1 ? Shipyards.UpgradeCost(pendingYardTier - 1) : 0;
+
+    public void RefundConstruction(Faction builder)
+    {
+        if (!UnderConstruction) return;
+        int cost = ConstructionCost;
+        string what = pendingStation ? "battle station" : Shipyards.Name(pendingYardTier);
+        CancelConstruction();
+        if (builder == null || cost <= 0 || GalacticState.Instance == null) return;
+        GalacticState.Instance.AddCurrency(builder, cost);
+        if (Strength.IsPlayer(builder)) Toast.Show($"{planetName} fell before its {what} was finished - {cost} credits refunded.");
+    }
+
+    public void CancelConstruction()
+    {
+        pendingStation = false;
+        pendingYardTier = 0;
+        constructionRemaining = constructionTotal = 0f;
+    }
+
+    public void AdvanceConstruction(float deltaTime)
+    {
+        if (!UnderConstruction || GroundCampaign.OrbitDenied(this) || HostileInOrbit()) return;
+        constructionRemaining -= deltaTime;
+        if (constructionRemaining > 0f) return;
+        bool station = pendingStation;
+        int tier = pendingYardTier;
+        CancelConstruction();
+        if (station) hasBattleStation = true;
+        if (tier > 0) SetShipyard(tier);
+        if (Strength.IsPlayer(owner)) Toast.Show($"{(station ? "Battle station" : Shipyards.Name(tier))} completed at {planetName}.");
+    }
+
+    public bool HostileInOrbit()
+    {
+        foreach (GalacticFleet fleet in GalacticFleet.All)
+        {
+            if (fleet != null && fleet.faction != owner && fleet.ships.Count > 0 && fleet.IsPresentAt(this)) return true;
+        }
+        return false;
+    }
+
+    public static void TickConstruction(float deltaTime)
+    {
+        foreach (GalacticFleet fleet in GalacticFleet.All)
+        {
+            if (fleet == null || fleet.ships.Count == 0 || fleet.currentPlanet == null) continue;
+            Planet at = fleet.currentPlanet;
+            if (fleet.faction != at.owner && fleet.IsPresentAt(at)) at.lastHostileAt = Time.time;
+        }
+        for (int i = All.Count - 1; i >= 0; i--)
+        {
+            if (All[i] != null && All[i].UnderConstruction) All[i].AdvanceConstruction(deltaTime);
+        }
+    }
+
     private readonly GalacticFleet[] fleetSlots = new GalacticFleet[FleetSlotCount];
+
+    [System.NonSerialized] private List<Sector> sectors;
+    [System.NonSerialized] public List<RegimentOrder> regimentQueue = new List<RegimentOrder>();
+
+    public List<Sector> Sectors
+    {
+        get
+        {
+            sectors ??= GroundWar.Generate(this);
+            return sectors;
+        }
+        set => sectors = value;
+    }
 
     [Header("Ownership Visual")]
     public MeshRenderer ownershipRing;
@@ -97,7 +198,7 @@ public class Planet : MonoBehaviour
         int count = 0;
         foreach (Planet planet in All)
         {
-            if (planet.hasBattleStation && planet.owner == faction) count++;
+            if ((planet.hasBattleStation || planet.pendingStation) && planet.owner == faction) count++;
         }
         return count;
     }
@@ -133,7 +234,9 @@ public class Planet : MonoBehaviour
         if (previousOwner == newOwner) return;
 
         shipBuildQueue.Clear();
+        RefundConstruction(previousOwner);
         SetOwnership(newOwner);
+        GroundWar.OnPlanetCaptured(this, newOwner);
 
         // The losing side's fleets and convoys still on their way here turn for a world they hold instead
         // (player and AI alike); only those already on the last lane in carry on.

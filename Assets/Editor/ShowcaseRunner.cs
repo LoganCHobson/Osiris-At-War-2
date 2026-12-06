@@ -1,19 +1,16 @@
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// Starts the dev recordings (run with -executeMethod): MissileShowcase, BattleCinematic and BuildMenuTour.
-// Each writes its frames or screenshots under Logs/ and quits the editor when done.
 public static class ShowcaseRunner
 {
     public static void RunMissiles() => Run<MissileShowcase>();
 
     public static void RunBattle() => Run<BattleCinematic>();
 
-    // Human assault on an Avanti shipyard + battle station, both sides on the real AI (add -nebulaPreview for stills).
     public static void RunSiege() => Run<SiegeRecording>();
 
-    // Starts from the main menu so the galactic map loads the way it does in a real game.
     public static void RunBuildMenuTour()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Single);
@@ -22,7 +19,6 @@ public static class ShowcaseRunner
         EditorApplication.EnterPlaymode();
     }
 
-    // Spy probes on the galactic map: build, drag, fly, park, spy on the enemy queue (Logs/ProbeTour).
     public static void RunProbeTour()
     {
         EditorSceneManager.OpenScene("Assets/Scenes/MainMenu.unity", OpenSceneMode.Single);
@@ -37,5 +33,35 @@ public static class ShowcaseRunner
         new GameObject(typeof(T).Name).AddComponent<T>();
         Application.runInBackground = true;
         EditorApplication.EnterPlaymode();
+    }
+
+    public static void BuildCampaignRecording()
+    {
+        BuildPlayerOptions options = new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/GalacticMap.unity", "Assets/Scenes/BattleScene.unity", "Assets/Scenes/GroundBattle.unity", "Assets/Scenes/MainMenu.unity" },
+            locationPathName = "Builds/CampaignRecording/OsirisCampaign.exe",
+            target = BuildTarget.StandaloneWindows64,
+            subtarget = (int)StandaloneBuildSubtarget.Player,
+            options = BuildOptions.None,
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log($"CampaignRecording build: {report.summary.result} ({report.summary.totalErrors} errors)");
+        if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    public static void BuildGroundShowcase()
+    {
+        BuildPlayerOptions options = new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/GroundBattle.unity" },
+            locationPathName = "Builds/GroundShowcase/OsirisGround.exe",
+            target = BuildTarget.StandaloneWindows64,
+            subtarget = (int)StandaloneBuildSubtarget.Player,
+            options = BuildOptions.None,
+        };
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        Debug.Log($"GroundShowcase build: {report.summary.result} ({report.summary.totalErrors} errors)");
+        if (Application.isBatchMode) EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 }

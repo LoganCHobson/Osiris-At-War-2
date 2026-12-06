@@ -134,13 +134,14 @@ public class SpyProbeLayer : MonoBehaviour
     private const float MaxZoomScale = 2.5f;
     private const float FleetSpeed = 5f; // GalacticFleet.travelSpeed
 
+    public ProbeMarkerView markerPrefab;
+    public SpriteRenderer spotPrefab;
+    public LineRenderer linePrefab;
+
     private class Marker
     {
         public Transform root;
-        public SpriteRenderer body;
-        public SpriteRenderer eye;
-        public SpriteRenderer ring;
-        public TMPro.TextMeshPro timer;
+        public ProbeMarkerView view;
     }
 
     private readonly Dictionary<SpyProbes.Probe, Marker> markers = new Dictionary<SpyProbes.Probe, Marker>();
@@ -152,21 +153,15 @@ public class SpyProbeLayer : MonoBehaviour
     private SpyProbes.Probe dragging;
     private Planet dropPlanet;
 
-    private static Sprite diamondSprite, eyeSprite, ringSprite;
-    private static Material spriteMaterial;
 
     public bool IsDragging => dragging != null;
 
     private void Awake()
     {
         Instance = this;
-        BuildSharedAssets();
-        dragLine = new GameObject("ProbeOrderLine").AddComponent<LineRenderer>();
-        dragLine.transform.SetParent(transform, false);
-        dragLine.sharedMaterial = spriteMaterial;
-        dragLine.widthMultiplier = 0.12f;
+        dragLine = Instantiate(linePrefab, transform, false);
+        dragLine.name = "ProbeOrderLine";
         dragLine.positionCount = 0;
-        dragLine.sortingOrder = 90;
     }
 
     private void OnDestroy()
@@ -398,7 +393,8 @@ public class SpyProbeLayer : MonoBehaviour
             if (planet == null) continue;
             if (i >= spotMarkers.Count)
             {
-                SpriteRenderer created = MakeSprite("ProbeSpot", ringSprite, transform, 95);
+                SpriteRenderer created = Instantiate(spotPrefab, transform, false);
+                created.name = "ProbeSpot";
                 created.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 spotMarkers.Add(created);
             }
@@ -449,89 +445,17 @@ public class SpyProbeLayer : MonoBehaviour
         bool selected = probe == dragging;
         bool counting = probe.lifeLeft >= 0f;
         float pulse = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 3f);
-        marker.ring.enabled = selected || counting;
-        marker.ring.color = selected ? new Color(1f, 1f, 1f, 0.9f) : new Color(0.55f, 0.9f, 1f, 0.55f * pulse);
-        marker.eye.color = Color.Lerp(new Color(0.55f, 0.9f, 1f), Color.white, counting ? pulse * 0.5f : 0f);
-        marker.timer.enabled = counting;
-        if (counting) marker.timer.text = MapText.RealTime(Mathf.Max(0f, probe.lifeLeft));
+        marker.view.ring.enabled = selected || counting;
+        marker.view.ring.color = selected ? new Color(1f, 1f, 1f, 0.9f) : new Color(0.55f, 0.9f, 1f, 0.55f * pulse);
+        marker.view.eye.color = Color.Lerp(new Color(0.55f, 0.9f, 1f), Color.white, counting ? pulse * 0.5f : 0f);
+        marker.view.timer.enabled = counting;
+        if (counting) marker.view.timer.text = MapText.RealTime(Mathf.Max(0f, probe.lifeLeft));
     }
 
     private Marker MakeMarker(Faction faction)
     {
-        Marker marker = new Marker { root = new GameObject("SpyProbe").transform };
-        marker.root.SetParent(transform, false);
-        Color tint = faction != null ? Color.Lerp(faction.color, Color.white, 0.3f) : Color.white;
-        marker.ring = MakeSprite("Ring", ringSprite, marker.root, 101);
-        marker.ring.transform.localScale = Vector3.one * 1.35f;
-        marker.body = MakeSprite("Body", diamondSprite, marker.root, 102);
-        marker.body.color = new Color(0.05f, 0.07f, 0.11f, 0.92f);
-        SpriteRenderer edge = MakeSprite("Edge", ringSprite, marker.root, 103);
-        edge.transform.localScale = Vector3.one * 0.95f;
-        edge.color = tint;
-        marker.eye = MakeSprite("Eye", eyeSprite, marker.root, 104);
-        marker.eye.transform.localScale = Vector3.one * 0.5f;
-
-        GameObject timer = new GameObject("Timer");
-        timer.transform.SetParent(marker.root, false);
-        timer.transform.localPosition = new Vector3(0f, -0.85f, -0.02f);
-        marker.timer = timer.AddComponent<TMPro.TextMeshPro>();
-        marker.timer.alignment = TMPro.TextAlignmentOptions.Center;
-        marker.timer.fontSize = 3.4f;
-        marker.timer.fontStyle = TMPro.FontStyles.Bold;
-        marker.timer.color = new Color(0.55f, 0.9f, 1f);
-        marker.timer.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-        marker.timer.rectTransform.sizeDelta = new Vector2(3f, 0.6f);
-        marker.timer.sortingOrder = 105;
-        return marker;
-    }
-
-    private static SpriteRenderer MakeSprite(string name, Sprite sprite, Transform parent, int order)
-    {
-        GameObject part = new GameObject(name);
-        part.transform.SetParent(parent, false);
-        SpriteRenderer renderer = part.AddComponent<SpriteRenderer>();
-        renderer.sprite = sprite;
-        renderer.sharedMaterial = spriteMaterial;
-        renderer.sortingOrder = order;
-        return renderer;
-    }
-
-    // ---- procedural sprites ----
-
-    private static void BuildSharedAssets()
-    {
-        if (spriteMaterial == null) spriteMaterial = new Material(Shader.Find("Sprites/Default"));
-        const int size = 96;
-        if (diamondSprite == null) diamondSprite = MakeSprite(size, (x, y) => Coverage((Mathf.Abs(x) + Mathf.Abs(y) - 0.9f) * 0.7f, size));
-        if (ringSprite == null) ringSprite = MakeSprite(size, (x, y) => Coverage(Mathf.Abs(Mathf.Sqrt(x * x + y * y) - 0.88f) - 0.06f, size));
-        // An eye: an almond with a ring cut out round a solid pupil.
-        if (eyeSprite == null) eyeSprite = MakeSprite(size, (x, y) =>
-        {
-            float r = Mathf.Sqrt(x * x + y * y);
-            float almond = Coverage((Mathf.Sqrt(x * x / 0.81f + y * y / 0.25f) - 1f) * 0.45f, size);
-            float hole = Coverage(r - 0.32f, size);
-            float pupil = Coverage(r - 0.17f, size);
-            return Mathf.Max(almond * (1f - hole), pupil);
-        });
-    }
-
-    private static float Coverage(float distance, int size) => Mathf.Clamp01(0.5f - distance * size * 0.5f);
-
-    private static Sprite MakeSprite(int size, System.Func<float, float, float> alphaAt)
-    {
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "SpyProbe" };
-        Color32[] pixels = new Color32[size * size];
-        for (int py = 0; py < size; py++)
-        {
-            for (int px = 0; px < size; px++)
-            {
-                float x = (px + 0.5f) / size * 2f - 1f;
-                float y = (py + 0.5f) / size * 2f - 1f;
-                pixels[py * size + px] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(alphaAt(x, y)) * 255f));
-            }
-        }
-        texture.SetPixels32(pixels);
-        texture.Apply();
-        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size); // One map unit across, like FleetMapIcon's.
+        ProbeMarkerView view = Instantiate(markerPrefab, transform, false);
+        view.edge.color = faction != null ? Color.Lerp(faction.color, Color.white, 0.3f) : Color.white;
+        return new Marker { root = view.transform, view = view };
     }
 }

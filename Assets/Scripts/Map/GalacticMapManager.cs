@@ -84,7 +84,7 @@ public class GalacticMapManager : MonoBehaviour
         }
         routeArrows = new GameObject("RouteArrows").AddComponent<RouteArrows>();
         routeArrows.transform.SetParent(transform, false);
-        new GameObject("DeliveryMarkers").AddComponent<DeliveryMarkers>().transform.SetParent(transform, false);
+        UIPrefabs.SpawnWorld<DeliveryMarkers>("DeliveryMarkers", transform);
 
         if (AIDirector.Instance == null)
         {
@@ -93,27 +93,41 @@ public class GalacticMapManager : MonoBehaviour
 
         if (FindFirstObjectByType<ResourceBar>() == null)
         {
-            new GameObject("ResourceBar").AddComponent<ResourceBar>();
+            UIPrefabs.Spawn<ResourceBar>("ResourceBar");
         }
 
         if (FindFirstObjectByType<RivalsPanel>() == null)
         {
-            new GameObject("RivalsPanel").AddComponent<RivalsPanel>();
+            UIPrefabs.Spawn<RivalsPanel>("RivalsPanel");
         }
 
         if (FindFirstObjectByType<SpyProbeLayer>() == null)
         {
-            new GameObject("SpyProbes").AddComponent<SpyProbeLayer>();
+            UIPrefabs.SpawnWorld<SpyProbeLayer>("SpyProbes");
+        }
+
+        if (FindFirstObjectByType<TroopMarkerLayer>() == null)
+        {
+            UIPrefabs.SpawnWorld<TroopMarkerLayer>("TroopMarkers");
         }
 
         SaveSystem.PrepareLoad(GalacticState.Instance); // Loading a save: hand over the saved galaxy first.
         GalacticState.Instance?.ApplyToScene();
         ApplyPendingBattleResult();
+        ApplyPendingGroundBattle();
         // One message for all of them: a toast shows one at a time.
         List<string> promotions = Veterancy.TakePromotions();
         if (promotions.Count == 1) Toast.Show(promotions[0]);
         else if (promotions.Count > 1) Toast.Show($"{promotions[0]}  (+{promotions.Count - 1} more promoted)");
         SaveSystem.FinishLoad(); // ...then the AI empires, clock and economy.
+    }
+
+    private static void ApplyPendingGroundBattle()
+    {
+        GroundBattleContext context = GroundBattleContext.Instance;
+        if (context == null || !context.hasPendingBattle) return;
+        if (context.finished && GroundWar.ApplyGroundBattle(context) != null) SaveHotkeys.RequestAutosave();
+        context.Clear();
     }
 
     private void ApplyPendingBattleResult()
@@ -148,7 +162,7 @@ public class GalacticMapManager : MonoBehaviour
         Faction ownerBefore = destinationPlanet != null ? destinationPlanet.owner : null;
         if (attackerWon && destinationPlanet != null)
         {
-            destinationPlanet.Capture(context.attackerFaction);
+            GroundWar.WinOrbit(destinationPlanet, context.attackerFaction, true);
         }
 
         List<GalacticFleet> losingFleets = attackerWon ? defenderFleets : attackerFleets;
@@ -199,7 +213,7 @@ public class GalacticMapManager : MonoBehaviour
 
         List<Ship> attackerLosses = BattleResult.Missing(Types(context.attackerStartRoster), Types(context.attackerRoster));
         List<Ship> defenderLosses = BattleResult.Missing(Types(context.defenderStartRoster), Types(context.defenderRoster));
-        bool captured = attackerWon && planet != null && ownerBefore != context.attackerFaction;
+        bool captured = attackerWon && planet != null && ownerBefore != context.attackerFaction && planet.owner == context.attackerFaction;
 
         BattleResult result = new BattleResult
         {
@@ -393,16 +407,10 @@ public class GalacticMapManager : MonoBehaviour
     {
         if (pickBanner == null && show)
         {
-            Canvas canvas = UIKit.Canvas("PlanetPickCanvas", 85, transform);
-            RectTransform bar = UIKit.Rect("PickBanner", canvas.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -70f), new Vector2(760f, 74f));
-            UnityEngine.UI.Image back = bar.gameObject.AddComponent<UnityEngine.UI.Image>();
-            back.color = new Color(0.05f, 0.07f, 0.11f, 0.9f);
-            back.raycastTarget = false;
-            pickBannerText = UIKit.Text(bar, "", 24f, Color.white, TMPro.TextAlignmentOptions.Center);
-            pickBannerText.richText = true;
-            pickBannerText.raycastTarget = false;
-            pickBanner = canvas.gameObject;
+            LabelView banner = UIPrefabs.Spawn<LabelView>("PlanetPickBanner", transform);
+            if (banner == null) return;
+            pickBannerText = banner.label;
+            pickBanner = banner.gameObject;
         }
         if (pickBanner != null) pickBanner.SetActive(show);
     }
@@ -420,6 +428,12 @@ public class GalacticMapManager : MonoBehaviour
             DeselectAll();
             FleetPanel.Instance?.Hide();
             PlanetBuildPanel.Instance?.Hide();
+            return;
+        }
+
+        if (TroopMarkerLayer.Instance != null && TroopMarkerLayer.Instance.TryBeginDrag(Input.mousePosition))
+        {
+            DeselectAll();
             return;
         }
 

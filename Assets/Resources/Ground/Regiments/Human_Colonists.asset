@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c7dcca31add8e04198a7518ad9f1f45, type: 3}
+  m_Name: Human_Colonists
+  m_EditorClassIdentifier: Assembly-CSharp::RegimentType
+  displayName: Colonists
+  description: Settlers and freed captives. They cannot fight.
+  role: 0
+  cost: 0
+  buildTime: 0
+  power: 5
+  populationCost: 0
+  avanti: 0
+  militia: 0
+  modelPrefab: {fileID: 3920246606228778442, guid: dc95795189144b447b91942e8bea17ad, type: 3}
+  squadSize: 6
+  modelHealth: 25
+  damage: 0
+  fireInterval: 1
+  range: 4
+  speed: 4.4
+  armor: 0
+  splash: 0
+  formationSpacing: 1.5
+  sight: 20
+  abilities: 
+  trainable: 0
+  hover: 0
+  walker: 0
+  mechanical: 0
+  carryCapacity: 0
+  commander: 0
+  beast: 0
+  civilian: 1
+  partisan: 0
+  shield: 0

@@ -25,6 +25,7 @@ public class CIWSTracers : MonoBehaviour
         public float damage;
         public Missile missile;
         public HardpointHealth fighter;
+        public HardpointHealth focus;
         public UnitHealthManager source;
         public DamageLedger.Weapon weapon;
         public float fighterRadius;
@@ -54,10 +55,10 @@ public class CIWSTracers : MonoBehaviour
     }
 
     public static void Fire(Vector3 position, Vector3 velocity, float life, float damage, Missile missile, HardpointHealth fighter,
-        UnitHealthManager source = null, DamageLedger.Weapon weapon = DamageLedger.Weapon.Gatling)
+        UnitHealthManager source = null, DamageLedger.Weapon weapon = DamageLedger.Weapon.Gatling, HardpointHealth focus = null)
     {
         if (instance == null && !Create()) return;
-        instance.Add(position, velocity, life, damage, missile, fighter, source, weapon);
+        instance.Add(position, velocity, life, damage, missile, fighter, source, weapon, focus);
     }
 
     // Soft streak across its width, like the FTL lines.
@@ -121,7 +122,7 @@ public class CIWSTracers : MonoBehaviour
         meshRenderer.SetPropertyBlock(block);
     }
 
-    private void Add(Vector3 position, Vector3 velocity, float life, float damage, Missile missile, HardpointHealth fighter, UnitHealthManager source, DamageLedger.Weapon weapon)
+    private void Add(Vector3 position, Vector3 velocity, float life, float damage, Missile missile, HardpointHealth fighter, UnitHealthManager source, DamageLedger.Weapon weapon, HardpointHealth focus)
     {
         if (count >= MaxRounds) return;
         int shipMask = 0;
@@ -140,6 +141,7 @@ public class CIWSTracers : MonoBehaviour
             damage = damage,
             missile = missile,
             fighter = fighter,
+            focus = focus,
             fighterRadius = 1.4f,
             source = source,
             weapon = weapon,
@@ -254,6 +256,7 @@ public class CIWSTracers : MonoBehaviour
             HullScarring.Impact(collider, hit.point, round.velocity, round.damage);
             HardpointHealth hardpoint = collider.GetComponentInParent<HardpointHealth>();
             if (hardpoint == null) hardpoint = collider.GetComponentInChildren<HardpointHealth>();
+            if (round.focus != null && !round.focus.Destroyed && round.focus.gameObject.activeInHierarchy && round.focus.Manager == ship) hardpoint = round.focus;
             Laser.Count(TallyKey(round), hardpoint != null ? 0 : 1);
             HullArmor.Incoming(round.velocity);
             if (hardpoint != null) hardpoint.DealDamage(round.damage);

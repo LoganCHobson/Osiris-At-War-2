@@ -757,20 +757,19 @@ public static class ReplayLaunch
     // GameManager runs this in place of a battle.
     public static IEnumerator Play()
     {
-        Canvas canvas = UIKit.Canvas("ReplayLoading", 960);
-        UIKit.Image(UIKit.Fill("Dim", canvas.transform), Color.black);
-        TMPro.TMP_Text text = UIKit.Text(canvas.transform, "LOADING REPLAY...", 34f, UIKit.Accent, TMPro.TextAlignmentOptions.Center);
+        LabelView screen = UIPrefabs.Spawn<LabelView>("ReplayLoading");
+        TMPro.TMP_Text text = screen != null ? screen.label : null;
         ReplayRecorder recording = null;
         string error = null;
         yield return ReplayFile.Load(Header.path, (r, e) => { recording = r; error = e; });
         if (recording == null)
         {
-            text.text = error ?? "That replay couldn't be opened.";
+            if (text != null) text.text = error ?? "That replay couldn't be opened.";
             yield return new WaitForSecondsRealtime(2.5f);
         }
         else
         {
-            Object.Destroy(canvas.gameObject);
+            if (screen != null) Object.Destroy(screen.gameObject);
             yield return ReplayPlayer.Run();
             Object.Destroy(recording.gameObject);
         }

@@ -74,7 +74,7 @@ public static class AutoResolver
             }
         }
 
-        planet.Capture(attacker.faction);
+        GroundWar.WinOrbit(planet, attacker.faction, true);
         return true;
     }
 

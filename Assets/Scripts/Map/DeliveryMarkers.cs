@@ -2,12 +2,9 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
-// A label over every planet the player's build orders are delivering to: "INCOMING n SHIPS", counting ships
-// still queued at the yards, finished ones gathering there, and convoys on their way. Same orange as the
-// BUILD ORDER / CONVOY tags on the fleets themselves (FleetMapIcon).
 public class DeliveryMarkers : MonoBehaviour
 {
-    public Color color = new Color(1f, 0.7f, 0.25f);
+    public TextMeshPro labelPrefab;
     public float height = 2.6f;
     public float refreshInterval = 0.5f;
 
@@ -29,7 +26,7 @@ public class DeliveryMarkers : MonoBehaviour
         {
             if (entry.Key == null || !entry.Value.enabled) continue;
             entry.Value.transform.position = entry.Key.transform.position + Vector3.up * height;
-            if (cam != null) entry.Value.transform.rotation = cam.transform.rotation; // Face the camera.
+            if (cam != null) entry.Value.transform.rotation = cam.transform.rotation;
         }
     }
 
@@ -72,16 +69,8 @@ public class DeliveryMarkers : MonoBehaviour
     {
         if (labels.TryGetValue(planet, out TextMeshPro label) || !create) return label;
 
-        GameObject go = new GameObject("DeliveryMarker");
-        go.transform.SetParent(transform, false);
-        label = go.AddComponent<TextMeshPro>();
-        label.alignment = TextAlignmentOptions.Center;
-        label.fontSize = 6f;
-        label.fontStyle = FontStyles.Bold;
-        label.color = color;
-        label.textWrappingMode = TextWrappingModes.NoWrap;
-        label.rectTransform.sizeDelta = new Vector2(12f, 1.5f);
-        label.sortingOrder = 105;
+        label = Instantiate(labelPrefab, transform, false);
+        label.name = "DeliveryMarker";
         labels[planet] = label;
         return label;
     }

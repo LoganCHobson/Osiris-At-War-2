@@ -199,6 +199,7 @@ public static class SaveSystem
         DefensePlans.Restore(data.defensePlans);
         StandingOrders.Restore(data.standingOrders);
         HeroRoster.Restore(data.heroesJoined, data.heroesFallen);
+        GroundHeroes.Restore(data.groundHeroesFallen);
         Rivals.Restore(data.rivals);
 
         state.planetSnapshots.Clear();
@@ -212,10 +213,18 @@ public static class SaveSystem
                 hasCapitalShipyard = planet.hasCapitalShipyard,
                 shipyardTier = planet.shipyardTier,
                 hasBattleStation = planet.hasBattleStation,
+                pendingStation = planet.pendingStation,
+                pendingYardTier = planet.pendingYardTier,
+                constructionRemaining = planet.constructionRemaining,
+                constructionTotal = planet.constructionTotal,
                 shipBuildQueue = planet.buildQueue
                     .Select(order => new ShipBuildOrder { ship = SaveRegistry.FindShip(order.ship), remainingTime = order.remainingTime, deliverTo = order.deliverTo })
                     .Where(order => order.ship != null)
-                    .ToList()
+                    .ToList(),
+                sectors = planet.sectors != null && planet.sectors.Count > 0 ? planet.sectors.Select(LoadSector).ToList() : null,
+                regimentQueue = planet.regimentQueue != null
+                    ? planet.regimentQueue.Select(order => new RegimentOrder { type = GroundRoster.Find(order.type), remainingTime = order.remainingTime, hero = string.IsNullOrEmpty(order.hero) ? null : order.hero, region = order.region }).Where(order => order.type != null).ToList()
+                    : new List<RegimentOrder>()
             });
         }
 
@@ -234,6 +243,19 @@ public static class SaveSystem
                 ShipEntry entry = string.IsNullOrEmpty(savedName) ? ShipEntry.New(type, owner) : new ShipEntry { type = type, shipName = savedName };
                 entry.hero = string.IsNullOrEmpty(hero) ? null : hero;
                 entry.xp = fleet.xp != null && i < fleet.xp.Count ? Mathf.Max(0, fleet.xp[i]) : 0;
+                RegimentType regiment = fleet.armyTypes != null && i < fleet.armyTypes.Count ? GroundRoster.Find(fleet.armyTypes[i]) : null;
+                if (regiment != null)
+                {
+                    entry.army = new ArmyEntry
+                    {
+                        type = regiment,
+                        armyName = fleet.armyNames != null && i < fleet.armyNames.Count ? fleet.armyNames[i] : entry.shipName,
+                        strength = fleet.armyStrengths != null && i < fleet.armyStrengths.Count ? Mathf.Clamp01(fleet.armyStrengths[i]) : 1f,
+                        xp = fleet.armyXp != null && i < fleet.armyXp.Count ? Mathf.Max(0, fleet.armyXp[i]) : 0,
+                        hero = fleet.armyHeroes != null && i < fleet.armyHeroes.Count && !string.IsNullOrEmpty(fleet.armyHeroes[i]) ? fleet.armyHeroes[i] : null
+                    };
+                    ArmyEntry.Reserve(entry.army);
+                }
                 ShipNames.Reserve(entry.shipName);
                 roster.Add(entry);
             }
@@ -321,6 +343,7 @@ public static class SaveSystem
             standingOrders = StandingOrders.Capture(),
             heroesJoined = HeroRoster.Capture().joined,
             heroesFallen = HeroRoster.Capture().fallen,
+            groundHeroesFallen = GroundHeroes.Fallen(),
             rivals = Rivals.Capture(),
             galacticTime = AIDirector.Instance != null ? AIDirector.Instance.GalacticTime : 0f,
             taxTimer = EconomyManager.Instance != null ? EconomyManager.Instance.TaxTimer : 0f,
@@ -338,9 +361,18 @@ public static class SaveSystem
                 hasCapitalShipyard = planet.hasCapitalShipyard,
                 shipyardTier = planet.shipyardTier,
                 hasBattleStation = planet.hasBattleStation,
+                pendingStation = planet.pendingStation,
+                pendingYardTier = planet.pendingYardTier,
+                constructionRemaining = planet.constructionRemaining,
+                constructionTotal = planet.constructionTotal,
                 buildQueue = planet.shipBuildQueue
                     .Where(order => order.ship != null)
                     .Select(order => new BuildSave { ship = SaveRegistry.Id(order.ship), remainingTime = order.remainingTime, deliverTo = order.deliverTo })
+                    .ToList(),
+                sectors = planet.sectors != null ? planet.sectors.Select(SaveSector).ToList() : new List<SectorSave>(),
+                regimentQueue = planet.regimentQueue
+                    .Where(order => order.type != null)
+                    .Select(order => new RegimentOrderSave { type = order.type.name, remainingTime = order.remainingTime, hero = order.hero ?? "", region = order.region })
                     .ToList()
             });
             if (planet.owner == player && player != null) data.playerPlanets++;
@@ -360,6 +392,11 @@ public static class SaveSystem
                 names = kept.Select(ship => ship.shipName ?? "").ToList(),
                 heroes = kept.Select(ship => ship.hero ?? "").ToList(),
                 xp = kept.Select(ship => ship.xp).ToList(),
+                armyTypes = kept.Select(ship => ship.IsTransport ? ship.army.type.name : "").ToList(),
+                armyNames = kept.Select(ship => ship.IsTransport ? ship.army.armyName : "").ToList(),
+                armyStrengths = kept.Select(ship => ship.IsTransport ? ship.army.strength : 0f).ToList(),
+                armyXp = kept.Select(ship => ship.IsTransport ? ship.army.xp : 0).ToList(),
+                armyHeroes = kept.Select(ship => ship.IsTransport ? ship.army.hero ?? "" : "").ToList(),
                 travel = fleet.travel
             });
             if (fleet.faction == player && player != null) data.playerShips += fleet.roster.Count;
@@ -397,6 +434,81 @@ public static class SaveSystem
         }
 
         return data;
+    }
+
+    private static SectorSave SaveSector(Sector sector)
+    {
+        SaveRegistry.Remember(sector.owner);
+        return new SectorSave
+        {
+            index = sector.index, name = sector.name, capital = sector.capital,
+            slotKinds = sector.slots.Select(b => (int)b.kind).ToList(), slotProgress = sector.slots.Select(b => b.progress).ToList(),
+            owner = SaveRegistry.Id(sector.owner), troops = SaveArmies(sector.troops),
+            ruinedMask = sector.ruinedMask, repairTimer = sector.repairTimer,
+            avanti = sector.avanti, humans = sector.humans, captives = sector.captives, unrest = sector.unrest, siegeTime = sector.siegeTime,
+            deportProgress = sector.deportProgress, deporting = sector.deporting, captiveHero = sector.captiveHero,
+            peopled = sector.peopled, bombardment = sector.bombardment
+        };
+    }
+
+    private static List<ArmySave> SaveArmies(List<ArmyEntry> armies)
+    {
+        if (armies == null) return new List<ArmySave>();
+        return armies
+            .Where(army => army != null && army.type != null)
+            .Select(army => new ArmySave { type = army.type.name, name = army.armyName, strength = army.strength, xp = army.xp, hero = army.hero })
+            .ToList();
+    }
+
+    private static Sector LoadSector(SectorSave saved) => new Sector
+    {
+        index = saved.index >= 0 ? saved.index : saved.kind,
+        name = string.IsNullOrEmpty(saved.name) ? $"Region {(saved.index >= 0 ? saved.index : saved.kind) + 1}" : saved.name,
+        capital = string.IsNullOrEmpty(saved.name) ? saved.kind == 0 : saved.capital,
+        slots = LoadSlots(saved),
+        owner = SaveRegistry.FindFaction(saved.owner),
+        troops = LoadArmies(saved.troops),
+        ruinedMask = string.IsNullOrEmpty(saved.name) ? 0 : saved.ruinedMask,
+        repairTimer = saved.repairTimer,
+        avanti = saved.avanti,
+        humans = saved.humans,
+        captives = saved.captives,
+        unrest = saved.unrest,
+        siegeTime = saved.siegeTime,
+        deportProgress = saved.deportProgress,
+        deporting = saved.deporting,
+        captiveHero = saved.captiveHero,
+        peopled = saved.peopled,
+        bombardment = saved.bombardment
+    };
+
+    private static List<GroundBuilding> LoadSlots(SectorSave saved)
+    {
+        List<GroundBuilding> slots = new List<GroundBuilding>();
+        if (saved.slotKinds != null && saved.slotKinds.Count > 0)
+        {
+            for (int i = 0; i < saved.slotKinds.Count; i++)
+                slots.Add(new GroundBuilding { kind = (GroundBuildingKind)saved.slotKinds[i], progress = saved.slotProgress != null && i < saved.slotProgress.Count ? saved.slotProgress[i] : 1f });
+            return slots;
+        }
+        int count = string.IsNullOrEmpty(saved.name) && saved.kind == 0 ? GroundBuildings.CapitalSlots : GroundBuildings.RegionSlots;
+        for (int i = 0; i < count; i++) slots.Add(new GroundBuilding());
+        return slots;
+    }
+
+    private static List<ArmyEntry> LoadArmies(List<ArmySave> saved)
+    {
+        List<ArmyEntry> armies = new List<ArmyEntry>();
+        if (saved == null) return armies;
+        foreach (ArmySave army in saved)
+        {
+            RegimentType type = GroundRoster.Find(army.type);
+            if (type == null) continue;
+            ArmyEntry entry = new ArmyEntry { type = type, armyName = army.name, strength = Mathf.Clamp01(army.strength), xp = army.xp, hero = army.hero };
+            ArmyEntry.Reserve(entry);
+            armies.Add(entry);
+        }
+        return armies;
     }
 
     private static BrainSave CaptureBrain(FactionBrain brain)

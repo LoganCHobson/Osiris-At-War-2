@@ -5,65 +5,53 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// The replay's controls: a timeline to drag through the battle, play/pause, jumps back and forward, speed, and the
-// camera. Keys: Space play/pause, Left/Right 5 s back/forward (Shift: 30 s), [ and ] slower/faster, C cinematic
-// or free camera, Tab next shot, H hide the controls, Esc leave the replay.
 public class ReplayHud : MonoBehaviour
 {
+    public RectTransform panel;
+    public RectTransform topBar;
+    public RectTransform bottomBar;
+    public Slider timeline;
+    public TMP_Text clock;
+    public TMP_Text playLabel;
+    public TMP_Text speedLabel;
+    public TMP_Text cameraLabel;
+    public TMP_Text shotLabel;
+    public Button back30;
+    public Button back5;
+    public Button playButton;
+    public Button forward5;
+    public Button forward30;
+    public Button slower;
+    public Button faster;
+    public Button cameraButton;
+    public Button nextShot;
+    public Button leave;
+
     private ReplayPlayer player;
-    private Canvas canvas;
-    private RectTransform panel, topBar, bottomBar;
-    private Slider timeline;
-    private TMP_Text clock, playLabel, speedLabel, cameraLabel, shotLabel;
     private bool hidden, dragging;
     private float letterbox;
 
     public void Begin(ReplayPlayer owner)
     {
         player = owner;
-        canvas = UIKit.Canvas("ReplayHud", 900);
-        canvas.transform.SetParent(transform, false);
-
-        // Cinematic letterbox, under the controls.
-        topBar = UIKit.Rect("Letterbox Top", canvas.transform, new Vector2(0f, 1f), Vector2.one, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 0f));
-        UIKit.Image(topBar, Color.black);
-        bottomBar = UIKit.Rect("Letterbox Bottom", canvas.transform, Vector2.zero, new Vector2(1f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 0f));
-        UIKit.Image(bottomBar, Color.black);
-
-        panel = UIKit.Rect("Controls", canvas.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(1500f, 118f));
-        UIKit.Image(panel, UIKit.PanelColor, true);
-
-        TMP_Text title = UIKit.Text(panel, "<b>BATTLE REPLAY</b>", 20f, UIKit.Accent);
-        Place(title.rectTransform, 24f, -10f, 260f, 28f);
-        shotLabel = UIKit.Text(panel, "", 20f, UIKit.MutedColor);
-        Place(shotLabel.rectTransform, 300f, -10f, 900f, 28f);
-        TMP_Text keys = UIKit.Text(panel, "Space play  ←/→ skip  [ ] speed  C camera  Tab next shot  H hide  Esc leave", 16f, UIKit.MutedColor, TextAlignmentOptions.MidlineRight);
-        Place(keys.rectTransform, 760f, -10f, 716f, 28f);
-
-        RectTransform area = UIKit.Rect("Timeline", panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -44f), new Vector2(1452f, 26f));
-        timeline = UIKit.Slider(area, player.Start0, Mathf.Max(player.Start0 + 0.01f, player.End), player.Now, v => { if (!syncing) player.Seek(v); }, v => "");
-        timeline.GetComponent<RectTransform>().anchorMax = new Vector2(1f, 0.5f);
-        EventTrigger drag = timeline.gameObject.AddComponent<EventTrigger>();
+        timeline.minValue = player.Start0;
+        timeline.maxValue = Mathf.Max(player.Start0 + 0.01f, player.End);
+        timeline.SetValueWithoutNotify(player.Now);
+        timeline.onValueChanged.AddListener(v => { if (!syncing) player.Seek(v); });
+        EventTrigger drag = timeline.GetComponent<EventTrigger>();
         Add(drag, EventTriggerType.PointerDown, () => dragging = true);
         Add(drag, EventTriggerType.PointerUp, () => dragging = false);
 
-        float x = 24f, y = -78f;
-        Button(ref x, y, 70f, "-30s", () => player.Skip(-30f));
-        Button(ref x, y, 70f, "-5s", () => player.Skip(-5f));
-        playLabel = Button(ref x, y, 110f, "Pause", () => player.SetPaused(!player.Paused));
-        Button(ref x, y, 70f, "+5s", () => player.Skip(5f));
-        Button(ref x, y, 70f, "+30s", () => player.Skip(30f));
-        x += 20f;
-        Button(ref x, y, 44f, "-", () => Step(-1));
-        speedLabel = Label(ref x, y, 80f, "1x");
-        Button(ref x, y, 44f, "+", () => Step(1));
-        x += 20f;
-        cameraLabel = Button(ref x, y, 190f, "Cinematic", () => player.Camera.Toggle());
-        Button(ref x, y, 130f, "Next shot", () => player.Camera.NextShot());
-        clock = UIKit.Text(panel, "", 22f, UIKit.TextColor, TextAlignmentOptions.MidlineRight);
-        Place(clock.rectTransform, 1100f, y, 220f, 30f);
-        float exitX = 1476f - 130f;
-        Button(ref exitX, y, 130f, "Leave", () => player.Exit());
+        back30.onClick.AddListener(() => player.Skip(-30f));
+        back5.onClick.AddListener(() => player.Skip(-5f));
+        playButton.onClick.AddListener(() => player.SetPaused(!player.Paused));
+        forward5.onClick.AddListener(() => player.Skip(5f));
+        forward30.onClick.AddListener(() => player.Skip(30f));
+        slower.onClick.AddListener(() => Step(-1));
+        faster.onClick.AddListener(() => Step(1));
+        cameraButton.onClick.AddListener(() => player.Camera.Toggle());
+        nextShot.onClick.AddListener(() => player.Camera.NextShot());
+        leave.onClick.AddListener(() => player.Exit());
     }
 
     private bool syncing;
@@ -105,7 +93,6 @@ public class ReplayHud : MonoBehaviour
         cameraLabel.text = cinematic ? "Camera: Cinematic" : "Camera: Free";
         shotLabel.text = player.Camera.ShotName;
 
-        // Letterbox for the cinematic camera, as the battle's own cinematic mode frames it.
         float target = cinematic ? 1f : 0f;
         letterbox = Mathf.MoveTowards(letterbox, target, Time.unscaledDeltaTime * 2.5f);
         float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
@@ -114,7 +101,6 @@ public class ReplayHud : MonoBehaviour
         bottomBar.sizeDelta = new Vector2(0f, bar);
     }
 
-    // F8: what the replay is showing right now, appended to Replays/diagnostics.txt (for hunting display bugs).
     private void Snapshot()
     {
         System.Text.StringBuilder sb = new System.Text.StringBuilder();
@@ -149,38 +135,6 @@ public class ReplayHud : MonoBehaviour
     {
         int s = Mathf.Max(0, Mathf.FloorToInt(seconds));
         return $"{s / 60}:{s % 60:00}";
-    }
-
-    private static void Place(RectTransform rect, float x, float y, float width, float height)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(x, y);
-        rect.sizeDelta = new Vector2(width, height);
-    }
-
-    private TMP_Text Button(ref float x, float y, float width, string text, UnityEngine.Events.UnityAction onClick)
-    {
-        RectTransform rect = UIKit.Rect(text, panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(width, 32f));
-        Image image = UIKit.Image(rect, new Color(1f, 1f, 1f, 0.08f), true);
-        Button button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = new Color(1f, 0.74f, 0.32f, 1f);
-        colors.pressedColor = new Color(1f, 0.6f, 0.2f, 1f);
-        button.colors = colors;
-        button.onClick.AddListener(onClick);
-        TMP_Text label = UIKit.Text(rect, text, 18f, UIKit.TextColor, TextAlignmentOptions.Center);
-        x += width + 8f;
-        return label;
-    }
-
-    private TMP_Text Label(ref float x, float y, float width, string text)
-    {
-        RectTransform rect = UIKit.Rect(text, panel, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(width, 32f));
-        TMP_Text label = UIKit.Text(rect, text, 20f, UIKit.TextColor, TextAlignmentOptions.Center);
-        x += width + 8f;
-        return label;
     }
 
     private static void Add(EventTrigger trigger, EventTriggerType type, System.Action action)

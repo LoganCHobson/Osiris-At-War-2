@@ -49,6 +49,23 @@ public class SaveRoundTripTest : MonoBehaviour
         SpyProbes.All.Add(flying);
         bool sent = SpyProbes.Send(flying, far ?? enemy);
         if (home != null) SpyProbes.Enqueue(home);
+
+        RegimentType rifles = home != null ? GroundRoster.Trainable(home.owner).FirstOrDefault() : null;
+        Check(rifles != null, "the player has regiments to train");
+        if (rifles != null)
+        {
+            Sector spaceport = GroundWar.Region(enemy, 1);
+            if (spaceport != null)
+            {
+                spaceport.owner = home.owner;
+                spaceport.troops.Clear();
+                spaceport.troops.Add(ArmyEntry.New(rifles, 0.7f));
+            }
+            Ship transport = GroundRoster.Transport(home.owner);
+            Check(transport != null, "the player has a troop transport");
+            if (traveller != null && transport != null) traveller.ships.Add(ShipEntry.Transport(transport, ArmyEntry.New(rifles, 0.9f)));
+            home.regimentQueue.Add(new RegimentOrder { type = rifles, remainingTime = 99f });
+        }
         yield return Wait(0.5f);
         Check(sent && !flying.Parked, "a spy probe set off");
         Vector3 flyingAt = flying.Position;
@@ -153,13 +170,16 @@ public class SaveRoundTripTest : MonoBehaviour
         StringBuilder text = new StringBuilder();
         foreach (Planet planet in Planet.All.OrderBy(p => p.planetName))
         {
-            text.AppendLine($"{planet.planetName}: {SaveRegistry.Id(planet.owner)} tax={planet.hasTaxOffice} yard={planet.ShipyardTier} station={planet.hasBattleStation} queue={planet.shipBuildQueue.Count}");
+            text.AppendLine($"{planet.planetName}: {SaveRegistry.Id(planet.owner)} tax={planet.hasTaxOffice} yard={planet.ShipyardTier} station={planet.hasBattleStation} queue={planet.shipBuildQueue.Count}"
+                + $" regiments={string.Join(",", planet.regimentQueue.Select(o => o.type != null ? o.type.name : "-"))}"
+                + $" sectors={string.Join(";", planet.Sectors.Select(s => $"{s.index}:{string.Join(",", s.slots.Select(b => b.kind))}:{SaveRegistry.Id(s.owner)}:{string.Join("/", s.troops.Select(a => $"{a.armyName}@{a.strength:F2}"))}"))}");
         }
         foreach (GalacticFleet fleet in GalacticFleet.All.OrderBy(f => f.name))
         {
             // A travelling fleet keeps moving after the load, so for it the destination is what must match.
             string where = fleet.IsTraveling ? "to " + (fleet.Destination != null ? fleet.Destination.planetName : "-") : "at " + (fleet.currentPlanet != null ? fleet.currentPlanet.planetName : "-");
-            text.AppendLine($"{fleet.name}: {SaveRegistry.Id(fleet.faction)} {where} ships={string.Join(",", fleet.ships.Select(ship => SaveRegistry.Id(ship.type)))} travelling={fleet.IsTraveling}");
+            text.AppendLine($"{fleet.name}: {SaveRegistry.Id(fleet.faction)} {where} ships={string.Join(",", fleet.ships.Select(ship => SaveRegistry.Id(ship.type)))} travelling={fleet.IsTraveling}"
+                + $" troops={string.Join(",", fleet.ships.Where(s => s.IsTransport).Select(s => $"{s.army.armyName}@{s.army.strength:F2}"))}");
         }
         if (GalacticState.Instance != null)
         {

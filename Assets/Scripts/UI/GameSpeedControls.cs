@@ -71,7 +71,9 @@ public class GameSpeedControls : MonoBehaviour
 
         int number = key - KeyCode.Alpha0;
         PlayerSpaceManager selection = PlayerSpaceManager.Instance;
-        return number < 0 || number > 9 || selection == null || !selection.HasGroup(number);
+        if (number < 0 || number > 9) return true;
+        if (GroundSelection.Instance != null && GroundSelection.Instance.HasGroup(number)) return false;
+        return selection == null || !selection.HasGroup(number);
     }
 
     // Space flips between paused and whatever speed you were running at.

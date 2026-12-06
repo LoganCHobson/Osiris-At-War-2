@@ -37,6 +37,8 @@ public class BattleContext : MonoBehaviour
     public bool defenderShipyardSurvived = true;
     public bool defenderHasBattleStation;
     public bool defenderBattleStationSurvived = true;
+    public int batterySide = -1;
+    public bool batteryAvanti;
 
     public float attackerStartPower;
     public float defenderStartPower;
@@ -109,6 +111,12 @@ public class BattleContext : MonoBehaviour
         defenderHasShipyard = planet != null && planet.hasCapitalShipyard;
         defenderShipyardTier = planet != null ? planet.ShipyardTier : 0;
         defenderHasBattleStation = planet != null && planet.hasBattleStation;
+        batterySide = -1;
+        if (planet != null && GroundCampaign.BatteryActive(planet, out Faction batteryHolder))
+        {
+            batterySide = batteryHolder == attackerFaction ? 0 : batteryHolder == defenderFaction ? 1 : -1;
+            batteryAvanti = batteryHolder.IsAvanti;
+        }
 
         attackerStartPower = Strength.Of(attackerRoster);
         defenderStartPower = Strength.Of(defenderRoster);
@@ -176,7 +184,9 @@ public class BattleContext : MonoBehaviour
         {
             if (!token.lost) roster.Add(token.ship);
         }
-        return roster;
+        List<ShipEntry> warships = roster.FindAll(s => s == null || !s.IsTransport);
+        warships.AddRange(roster.FindAll(s => s != null && s.IsTransport));
+        return warships;
     }
 
     public int Claim(bool attackerSide, ShipEntry ship)
@@ -238,6 +248,8 @@ public class BattleContext : MonoBehaviour
     public void Clear()
     {
         hasPendingBattle = false;
+        batterySide = -1;
+        batteryAvanti = false;
         attackerFaction = null;
         attackerFleetNames.Clear();
         attackerTokens.Clear();

@@ -215,7 +215,7 @@ public class BattlePrompt : MonoBehaviour
             enemy = enemy,
             playerWon = playerWon,
             planetCaptured = playerAttacking && attackerWon && planet.owner != ownerBefore,
-            planetLost = !playerAttacking && attackerWon && ownerIsPlayer,
+            planetLost = !playerAttacking && attackerWon && ownerIsPlayer && planet.owner != ownerBefore,
             autoResolved = true,
             playerLosses = BattleResult.Missing(playerBefore, ShipsOf(involved, true)),
             enemyLosses = BattleResult.Missing(enemyBefore, ShipsOf(involved, false))

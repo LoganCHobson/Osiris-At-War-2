@@ -19,6 +19,7 @@ public static class GalacticSimRunner
         if (float.TryParse(Argument("-galSpeed", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float speed)) sim.speed = speed;
         if (int.TryParse(Argument("-galSeed", ""), out int seed)) sim.seed = seed;
         sim.legacy = Array.IndexOf(Environment.GetCommandLineArgs(), "-legacy") >= 0;
+        sim.noGround = Array.IndexOf(Environment.GetCommandLineArgs(), "-noGround") >= 0;
         sim.reportPath = Argument("-galReport", Path.Combine(Application.dataPath, "..", "Logs", "GalacticSim.txt"));
 
         Application.runInBackground = true;

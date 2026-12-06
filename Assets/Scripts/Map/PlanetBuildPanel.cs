@@ -4,100 +4,118 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// The planet's build menu, docked along the bottom of the galactic map under the fleet panel:
-//   left   - planet, owner and its structures (tax office, capital shipyard, battle station)
-//   centre - the faction's ships as cards, filtered by category tabs, scrolling sideways however long
-//            the roster grows; hover a card for its stat sheet
-//   right  - the build queue with progress, time left and cancel (full refund)
-// Built at runtime in the shared UIKit style. The old scene-built panel is hidden on start.
 public class PlanetBuildPanel : MonoBehaviour
 {
     public static PlanetBuildPanel Instance;
 
-    [Header("Old scene panel (hidden; the menu now builds itself)")]
-    public GameObject panelRoot;
-    public TMP_Text planetNameText;
-    public TMP_Text currencyText;
-
     [Header("Debug")]
     public bool debugBuildOnAnyPlanet = false;
 
-    private const float DockHeight = 336f;
-    private const float LeftWidth = 340f;
-    private const float RightWidth = 380f;
+    [Header("Layout")]
+    public Canvas canvas;
+    public RectTransform dock;
+    public TMP_Text planetName;
+    public TMP_Text ownerName;
+    public TMP_Text structuresHeading;
+    public GameObject structureList;
+    public BuildStructureRow taxOfficeRow;
+    public BuildStructureRow shipyardRow;
+    public BuildStructureRow battleStationRow;
+    public GameObject groundList;
+    public BuildStructureRow regionsRow;
+    public BuildStructureRow garrisonRow;
+    public BuildStructureRow orbitRow;
+
+    [Header("Centre")]
+    public TMP_Text centreHeading;
+    public TMP_Text centreHint;
+    public RectTransform tabBar;
+    public BuildTab[] tabs = new BuildTab[0];
+    public RectTransform cardContent;
+    public ScrollRect cardScroll;
+    public TMP_Text centreNotice;
+    public BuildCard cardPrefab;
+
+    [Header("Queue")]
+    public TMP_Text queueHeading;
+    public TMP_Text queueSummary;
+    public RectTransform queueContent;
+    public TMP_Text queueNotice;
+    public BuildQueueRow queueRowPrefab;
+
+    [Header("Tooltip")]
+    public RectTransform tooltip;
+    public TMP_Text tooltipText;
+
+    [Header("Actions")]
+    public RectTransform actions;
+    public PillButtonView defenseButton;
+    public PillButtonView sendButton;
+    public PillButtonView yardOrderButton;
+    public PillButtonView probeButton;
+    public PillButtonView groundButton;
+
     private const float RefreshInterval = 0.2f;
-    private static readonly Color Warning = new Color(1f, 0.45f, 0.4f);
-    private static readonly Color Good = new Color(0.55f, 0.9f, 0.6f);
 
     public bool IsOpen => dock != null && dock.gameObject.activeSelf;
 
     private Planet currentPlanet;
     private Faction shownRoster;
-    private ShipInfo.Category? filter;
+    private BuildTab activeTab;
+    private bool groundMode;
     private float nextRefreshAt;
     private int shownQueueCount = -1;
-
-    private Canvas canvas;
-    private RectTransform dock;
-    private TMP_Text planetName;
-    private TMP_Text ownerName;
-    private readonly List<StructureRow> structures = new List<StructureRow>();
-    private RectTransform tabBar;
-    private readonly List<(ShipInfo.Category? category, TMP_Text label, RectTransform underline)> tabs = new List<(ShipInfo.Category?, TMP_Text, RectTransform)>();
-    private RectTransform cardContent;
-    private ScrollRect cardScroll;
-    private TMP_Text shipyardNotice;
-    private TMP_Text shipyardHint;
-    private readonly List<BuildCard> cards = new List<BuildCard>();
-    private TMP_Text queueSummary;
-    private RectTransform queueContent;
-    private TMP_Text queueNotice;
-    private readonly List<QueueRow> queueRows = new List<QueueRow>();
-    private RectTransform tooltip;
-    private TMP_Text tooltipText;
-    private RectTransform actions;
-    private UIBits.PillButton yardOrderButton;
-    private UIBits.PillButton probeButton;
+    private bool shownQueueGround;
+    private bool spied;
+    private readonly List<BuildCard> shipCards = new List<BuildCard>();
+    private readonly List<BuildCard> regimentCards = new List<BuildCard>();
+    private readonly List<BuildQueueRow> queueRows = new List<BuildQueueRow>();
     private BuildCard tooltipCard;
 
-    private class StructureRow
-    {
-        public TMP_Text title;
-        public TMP_Text status;
-        public Button button;
-        public TMP_Text buttonLabel;
-        public Image buttonBackground;
-    }
-
-    private class QueueRow
-    {
-        public RectTransform root;
-        public Image icon;
-        public TMP_Text name;
-        public TMP_Text time;
-        public RectTransform progressTrack;
-        public RectTransform progressFill;
-    }
-
     private Faction Builder => currentPlanet != null ? currentPlanet.owner : null;
+    private bool GroundHere => currentPlanet != null && currentPlanet.GroundBattlesEnabled && GroundWar.Enabled;
+    private int QueueCount => currentPlanet == null ? 0 : groundMode ? currentPlanet.regimentQueue.Count : currentPlanet.shipBuildQueue.Count;
 
     private void Awake()
     {
         Instance = this;
+        UIKit.EnsureEventSystem();
 
-        // Retire the old hand-laid scene panel and its loose labels.
-        if (panelRoot != null) panelRoot.SetActive(false);
-        if (planetNameText != null) planetNameText.gameObject.SetActive(false);
-        if (currencyText != null) currencyText.gameObject.SetActive(false);
+        taxOfficeRow.button.onClick.AddListener(BuildTaxOffice);
+        shipyardRow.button.onClick.AddListener(BuildCapitalShipyard);
+        battleStationRow.button.onClick.AddListener(() =>
+        {
+            if (currentPlanet != null && currentPlanet.hasBattleStation) DemolishBattleStation();
+            else BuildBattleStation();
+        });
+        regionsRow.button.onClick.AddListener(ViewGround);
+        garrisonRow.button.onClick.AddListener(LiftGarrison);
+        orbitRow.button.onClick.AddListener(LandTransports);
 
-        Build();
+        foreach (BuildTab tab in tabs)
+        {
+            BuildTab captured = tab;
+            tab.button.onClick.AddListener(() => SelectTab(captured));
+        }
+        activeTab = tabs.FirstOrDefault(t => t.category == BuildTab.All);
+
+        defenseButton.button.onClick.AddListener(() => DefensePlanner.Open(currentPlanet));
+        sendButton.button.onClick.AddListener(() => ProductionWindow.Open(currentPlanet));
+        yardOrderButton.button.onClick.AddListener(() => ProductionWindow.Open(currentPlanet, currentPlanet));
+        probeButton.button.onClick.AddListener(() =>
+        {
+            if (SpyProbes.Queue(currentPlanet)) Refresh();
+        });
+        groundButton.button.onClick.AddListener(ViewGround);
+
+        tooltip.gameObject.SetActive(false);
         dock.gameObject.SetActive(false);
     }
 
     private void Update()
     {
         if (!IsOpen || currentPlanet == null) return;
-        if (Time.unscaledTime < nextRefreshAt && currentPlanet.shipBuildQueue.Count == shownQueueCount) return;
+        if (Time.unscaledTime < nextRefreshAt && QueueCount == shownQueueCount) return;
         nextRefreshAt = Time.unscaledTime + RefreshInterval;
         Refresh();
     }
@@ -108,7 +126,15 @@ public class PlanetBuildPanel : MonoBehaviour
         dock.gameObject.SetActive(true);
         shownQueueCount = -1;
         if (shownRoster != Builder) RebuildCards();
+        if (groundMode && !GroundHere) SelectTab(tabs.FirstOrDefault(t => t.category == BuildTab.All));
         Refresh();
+    }
+
+    public void ShowGround(Planet planet)
+    {
+        Show(planet);
+        BuildTab ground = tabs.FirstOrDefault(t => t.IsGround);
+        if (ground != null && GroundHere) SelectTab(ground);
     }
 
     public void Hide()
@@ -117,8 +143,6 @@ public class PlanetBuildPanel : MonoBehaviour
         HideTooltip(tooltipCard);
         if (dock != null) dock.gameObject.SetActive(false);
     }
-
-    // ---------------- Actions ----------------
 
     private bool CanBuildHere()
     {
@@ -131,38 +155,53 @@ public class PlanetBuildPanel : MonoBehaviour
         : debugBuildOnAnyPlanet ? int.MaxValue
         : GalacticState.Instance != null ? GalacticState.Instance.GetCurrency(currentPlanet.owner) : 0;
 
+    private bool Blocked()
+    {
+        string reason = GroundCampaign.OrbitalBlockedReason(currentPlanet);
+        if (reason == null || debugBuildOnAnyPlanet) return false;
+        Toast.Show(reason + ".");
+        return true;
+    }
+
     public void BuildTaxOffice()
     {
-        if (currentPlanet == null || currentPlanet.hasTaxOffice || !TrySpend(Planet.TaxOfficeCost)) return;
+        if (currentPlanet == null || currentPlanet.hasTaxOffice || Blocked() || !TrySpend(Planet.TaxOfficeCost)) return;
         currentPlanet.hasTaxOffice = true;
         Refresh();
     }
 
-    // Builds a Light Frigate Yard on a shipyard site, or upgrades the yard here one tier (Shipyards.cs).
+    private bool OrbitalBlocked()
+    {
+        string reason = GroundCampaign.StructureBlockedReason(currentPlanet);
+        if (reason == null || debugBuildOnAnyPlanet) return false;
+        Toast.Show(reason + ".");
+        return true;
+    }
+
     public void BuildCapitalShipyard()
     {
-        if (currentPlanet == null) return;
+        if (currentPlanet == null || OrbitalBlocked()) return;
         int tier = currentPlanet.ShipyardTier;
         if (tier == 0)
         {
             if (!currentPlanet.canBuildCapitalShipyard || !TrySpend(Shipyards.BuildCost)) return;
-            currentPlanet.SetShipyard(1);
+            currentPlanet.StartShipyard(1);
         }
         else
         {
             if (tier >= Shipyards.MaxTier || !TrySpend(Shipyards.UpgradeCost(tier))) return;
-            currentPlanet.SetShipyard(tier + 1);
+            currentPlanet.StartShipyard(tier + 1);
         }
-        shownRoster = null; // Rebuild the cards: what they say depends on the tier.
+        shownRoster = null;
         Show(currentPlanet);
     }
 
     public void BuildBattleStation()
     {
-        if (currentPlanet == null || currentPlanet.hasBattleStation) return;
+        if (currentPlanet == null || currentPlanet.hasBattleStation || OrbitalBlocked()) return;
         if (currentPlanet.owner != null && Planet.BattleStationLimitReached(currentPlanet.owner)) return;
         if (!TrySpend(Planet.BattleStationCost)) return;
-        currentPlanet.hasBattleStation = true;
+        currentPlanet.StartStation();
         Refresh();
     }
 
@@ -191,7 +230,19 @@ public class PlanetBuildPanel : MonoBehaviour
         Refresh();
     }
 
-    // Cancels an order and refunds it in full.
+    public void Train(RegimentType type, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            if (!GroundWar.Train(currentPlanet, type, out string reason))
+            {
+                if (i == 0 && reason != null) Toast.Show(reason);
+                break;
+            }
+        }
+        Refresh();
+    }
+
     private void Cancel(int index)
     {
         if (!CanBuildHere() || index < 0 || index >= currentPlanet.shipBuildQueue.Count) return;
@@ -201,9 +252,41 @@ public class PlanetBuildPanel : MonoBehaviour
         Refresh();
     }
 
+    private void CancelTraining(int index)
+    {
+        if (!CanBuildHere()) return;
+        GroundWar.Cancel(currentPlanet, index);
+        Refresh();
+    }
+
+    private void ViewGround()
+    {
+        if (currentPlanet == null || !GroundHere) return;
+        GroundGlobeView.Open(currentPlanet);
+    }
+
+    private void LiftGarrison()
+    {
+        if (!CanBuildHere()) return;
+        Faction faction = currentPlanet.owner;
+        if (!GroundWar.CanLaunch(currentPlanet, faction, true)) { Toast.Show("No regiments to lift."); return; }
+        GalacticFleet fleet = GroundWar.LaunchAll(currentPlanet, faction);
+        if (fleet == null) Toast.Show($"No free fleet slot at {currentPlanet.planetName}.");
+        else Toast.Show($"Garrison of {currentPlanet.planetName} lifted into orbit.");
+        Refresh();
+    }
+
+    private void LandTransports()
+    {
+        if (!CanBuildHere()) return;
+        int landed = 0;
+        foreach (GalacticFleet fleet in GroundWar.FleetsInOrbit(currentPlanet, currentPlanet.owner).ToList()) landed += GroundWar.Land(fleet);
+        if (landed > 0) Toast.Show($"{landed} regiment{(landed == 1 ? "" : "s")} landed on {currentPlanet.planetName}.");
+        Refresh();
+    }
+
     private float BuildTime(Ship ship) => Builder != null ? Builder.BuildTime(ship) : ship.buildTime;
 
-    // Why this ship can't be queued right now, or null if it can.
     private string WhyNot(Ship ship)
     {
         if (!CanBuildHere()) return "Not your planet";
@@ -214,8 +297,6 @@ public class PlanetBuildPanel : MonoBehaviour
         if (!debugBuildOnAnyPlanet && ship.populationCost > Manpower.Free(currentPlanet.owner)) return "Manpower limit reached";
         return null;
     }
-
-    // ---------------- Refresh ----------------
 
     private void Refresh()
     {
@@ -228,19 +309,30 @@ public class PlanetBuildPanel : MonoBehaviour
         ownerName.text = owner == null ? "UNCLAIMED" : (string.IsNullOrEmpty(owner.factionName) ? owner.name : owner.factionName).ToUpperInvariant();
         ownerName.color = owner != null ? Color.Lerp(owner.color, Color.white, 0.25f) : UIKit.MutedColor;
 
-        actions.gameObject.SetActive(mine);
-        yardOrderButton.button.gameObject.SetActive(mine && currentPlanet.hasCapitalShipyard);
+        foreach (BuildTab tab in tabs)
+        {
+            if (tab.IsGround && tab.gameObject.activeSelf != GroundHere) tab.gameObject.SetActive(GroundHere);
+        }
+
+        defenseButton.Show(mine);
+        sendButton.Show(mine);
+        yardOrderButton.Show(mine && currentPlanet.hasCapitalShipyard);
+        groundButton.Show(GroundHere);
         RefreshProbeButton(mine);
-        RefreshStructures(mine, known);
+
+        structuresHeading.text = groundMode ? "GROUND" : "STRUCTURES";
+        structureList.SetActive(!groundMode);
+        groundList.SetActive(groundMode);
+        if (groundMode) RefreshGroundRows(mine, known);
+        else RefreshStructures(mine, known);
         RefreshCards(mine);
         RefreshQueue(mine);
     }
 
-    // Spy probes are built at shipyards (SpyProbes.cs); the button shows the one in production, if any.
     private void RefreshProbeButton(bool mine)
     {
         bool yard = mine && currentPlanet.hasCapitalShipyard;
-        probeButton.button.gameObject.SetActive(yard);
+        probeButton.Show(yard);
         if (!yard) return;
         float building = SpyProbes.BuildingAt(currentPlanet);
         int queued = SpyProbes.QueuedAt(currentPlanet);
@@ -255,10 +347,9 @@ public class PlanetBuildPanel : MonoBehaviour
         int credits = Credits;
         Planet p = currentPlanet;
 
-        // On someone else's planet: what's there (if scouted), no buttons.
         string Seen(bool has, string detail) => !known ? "Unknown" : has ? detail : "Not built";
 
-        SetStructure(structures[0], mine,
+        taxOfficeRow.Set(mine,
             mine ? "+" + Planet.TaxOfficeIncome + " credits a cycle" : Seen(p.hasTaxOffice, "Built"),
             p.hasTaxOffice ? "BUILT" : $"BUILD ${Planet.TaxOfficeCost}",
             mine && !p.hasTaxOffice && credits >= Planet.TaxOfficeCost, p.hasTaxOffice);
@@ -267,143 +358,254 @@ public class PlanetBuildPanel : MonoBehaviour
         int tier = p.ShipyardTier;
         PlanetIntel seen = !mine && !FogOfWar.CanSee(p) ? FogOfWar.LastSeen(p) : null;
         int shownTier = mine || FogOfWar.CanSee(p) ? tier : seen != null && seen.hasCapitalShipyard ? Mathf.Max(1, seen.shipyardTier) : 0;
-        structures[1].title.text = shownTier > 0 ? Shipyards.Name(shownTier) : "Shipyard";
+        shipyardRow.title.text = shownTier > 0 ? Shipyards.Name(shownTier) : "Shipyard";
         int upgrade = Shipyards.UpgradeCost(tier);
-        SetStructure(structures[1], mine,
+        shipyardRow.Set(mine,
             mine ? (!site ? "No shipyard site here"
                     : tier == 0 ? Shipyards.Builds(1)
                     : tier < Shipyards.MaxTier ? "Upgrade: " + Shipyards.Builds(tier + 1).TrimStart('+', ' ').ToLowerInvariant()
                     : "Builds every ship")
                  : Seen(p.hasCapitalShipyard, Shipyards.Name(Mathf.Max(1, shownTier))),
-            !site ? "NO SITE" : tier == 0 ? $"BUILD ${Shipyards.BuildCost}" : tier < Shipyards.MaxTier ? $"UPGRADE ${upgrade}" : "MAX TIER",
-            mine && site && (tier == 0 ? credits >= Shipyards.BuildCost : tier < Shipyards.MaxTier && credits >= upgrade),
+            p.pendingYardTier > 0 && mine ? $"BUILDING {MapText.RealTime(p.constructionRemaining)}" : !site ? "NO SITE" : tier == 0 ? $"BUILD ${Shipyards.BuildCost}" : tier < Shipyards.MaxTier ? $"UPGRADE ${upgrade}" : "MAX TIER",
+            mine && site && !p.UnderConstruction && (tier == 0 ? credits >= Shipyards.BuildCost : tier < Shipyards.MaxTier && credits >= upgrade),
             tier >= Shipyards.MaxTier);
 
         bool limit = mine && p.owner != null && !p.hasBattleStation && Planet.BattleStationLimitReached(p.owner);
-        SetStructure(structures[2], mine,
+        battleStationRow.Set(mine,
             mine ? (limit ? $"Limit reached ({p.owner.maxBattleStations})" : "Defends in battle") : Seen(p.hasBattleStation, "Built"),
-            p.hasBattleStation ? $"DEMOLISH +${Planet.BattleStationRefund}" : limit ? "LIMIT" : $"BUILD ${Planet.BattleStationCost}",
-            mine && (p.hasBattleStation || (!limit && credits >= Planet.BattleStationCost)), false);
+            p.hasBattleStation ? $"DEMOLISH +${Planet.BattleStationRefund}" : p.pendingStation && mine ? $"BUILDING {MapText.RealTime(p.constructionRemaining)}" : limit ? "LIMIT" : $"BUILD ${Planet.BattleStationCost}",
+            mine && (p.hasBattleStation || (!limit && !p.UnderConstruction && credits >= Planet.BattleStationCost)), false);
     }
 
-    private static void SetStructure(StructureRow row, bool mine, string status, string action, bool interactable, bool built)
+    private void RefreshGroundRows(bool mine, bool known)
     {
-        row.status.text = status;
-        row.button.gameObject.SetActive(mine);
-        row.buttonLabel.text = action;
-        row.button.interactable = interactable;
-        row.buttonLabel.color = built ? Good : interactable ? UIKit.Accent : UIKit.MutedColor;
-        row.buttonBackground.color = interactable ? new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.12f) : new Color(1f, 1f, 1f, 0.04f);
+        Planet p = currentPlanet;
+        Faction player = mine ? p.owner : SpyProbes.Player;
+        int regions = p.Sectors.Count;
+        int held = p.Sectors.Count(s => s.owner == player);
+        int buildings = p.Sectors.Where(s => s.owner == player).Sum(s => s.slots.Count(b => b.Complete));
+        int building = p.Sectors.Where(s => s.owner == player).Sum(s => s.slots.Count(b => b.UnderConstruction));
+        string works = building > 0 ? $"{buildings} buildings, {building} rising" : $"{buildings} buildings";
+        regionsRow.Set(true,
+            known || held > 0 ? $"Hold {held} of {regions} regions  ·  {works}" : "Unknown",
+            "VIEW GROUND", GroundHere, false);
+
+        List<ArmyEntry> troops = GroundWar.LaunchableAt(p, player, true);
+        int militia = troops.Count(a => a.IsMilitia);
+        garrisonRow.Set(mine,
+            troops.Count == 0 ? "No regiments" : militia > 0 ? $"{troops.Count} regiments ({militia} militia)" : $"{troops.Count} regiments",
+            "LIFT ALL", mine && troops.Count > 0, false);
+
+        int transports = player != null ? GroundWar.TransportsAt(p, player) : 0;
+        orbitRow.Set(mine,
+            transports == 0 ? "No transports in orbit" : $"{transports} transport{(transports == 1 ? "" : "s")} in orbit",
+            "LAND", mine && transports > 0, false);
     }
 
     private void RefreshCards(bool mine)
     {
         int credits = Credits;
-        int freeManpower = debugBuildOnAnyPlanet || !mine ? int.MaxValue : Manpower.Free(currentPlanet.owner);
-        foreach (BuildCard card in cards)
+        if (groundMode)
         {
-            card.Refresh(WhyNot(card.Ship), BuildTime(card.Ship), mine && credits < card.Ship.cost, card.Ship.populationCost > freeManpower);
+            foreach (BuildCard card in regimentCards)
+            {
+                RegimentType type = card.Regiment;
+                string reason = !mine ? "Not your planet" : GroundWar.WhyNotTrain(currentPlanet, type);
+                card.Refresh(reason, GroundWar.TrainTime(currentPlanet.owner, type), mine && credits < type.cost, false);
+            }
+            centreHeading.text = "GROUND FORCES";
+            centreHint.text = GroundWar.ProductionHalted(currentPlanet) ? "Production halted: we hold too little ground" : "Click to train  ·  Shift-click for five";
+            bool showCards = mine && regimentCards.Count > 0;
+            centreNotice.gameObject.SetActive(!showCards);
+            centreNotice.text = regimentCards.Count == 0 ? "No regiments to train" : currentPlanet.owner == null ? "Unclaimed world" : "Enemy territory";
+            cardScroll.gameObject.SetActive(showCards);
         }
-
-        shipyardNotice.gameObject.SetActive(!mine || cards.Count == 0);
-        shipyardNotice.text = cards.Count == 0 ? "No ships to build" : currentPlanet.owner == null ? "Unclaimed world" : "Enemy territory";
-        cardScroll.gameObject.SetActive(mine && cards.Count > 0);
-        if (!cardScroll.gameObject.activeSelf) cardScroll.horizontalScrollbar.gameObject.SetActive(false); // Auto-hide only runs while scrolling is live.
+        else
+        {
+            int freeManpower = debugBuildOnAnyPlanet || !mine ? int.MaxValue : Manpower.Free(currentPlanet.owner);
+            foreach (BuildCard card in shipCards)
+            {
+                card.Refresh(WhyNot(card.Ship), BuildTime(card.Ship) / GroundBuildings.ShipBuildSpeed(currentPlanet, card.Ship), mine && credits < card.Ship.cost, card.Ship.populationCost > freeManpower);
+            }
+            centreHeading.text = "SHIPYARD";
+            centreHint.text = "Click to build  ·  Shift-click for five";
+            bool showCards = mine && shipCards.Count > 0;
+            centreNotice.gameObject.SetActive(!showCards);
+            centreNotice.text = shipCards.Count == 0 ? "No ships to build" : currentPlanet.owner == null ? "Unclaimed world" : "Enemy territory";
+            cardScroll.gameObject.SetActive(showCards);
+        }
+        if (!cardScroll.gameObject.activeSelf) cardScroll.horizontalScrollbar.gameObject.SetActive(false);
         tabBar.gameObject.SetActive(mine);
-        shipyardHint.gameObject.SetActive(mine);
+        centreHint.gameObject.SetActive(mine);
     }
-
-    // Your own queue, or (with your spy probe parked over it) an enemy planet's, read-only.
-    private bool spied;
 
     private void RefreshQueue(bool mine)
     {
+        queueHeading.text = groundMode ? "TRAINING" : "BUILD QUEUE";
         bool watching = !mine && SpyProbes.Watching(SpyProbes.Player, currentPlanet);
         if (watching != spied) { spied = watching; shownQueueCount = -1; }
-        List<ShipBuildOrder> queue = currentPlanet.shipBuildQueue;
+        if (shownQueueGround != groundMode) { shownQueueGround = groundMode; shownQueueCount = -1; }
         if (!mine && !spied)
         {
-            if (shownQueueCount != 0) { foreach (QueueRow row in queueRows) Destroy(row.root.gameObject); queueRows.Clear(); shownQueueCount = 0; }
+            if (shownQueueCount != 0) { ClearQueueRows(); shownQueueCount = 0; }
             queueSummary.text = "";
             queueNotice.gameObject.SetActive(true);
             queueNotice.text = "Not your planet";
             return;
         }
-        if (queue.Count != shownQueueCount) RebuildQueueRows();
+        if (QueueCount != shownQueueCount) RebuildQueueRows();
 
         float total = 0f;
-        for (int i = 0; i < queue.Count && i < queueRows.Count; i++)
+        int count;
+        if (groundMode)
         {
-            ShipBuildOrder order = queue[i];
-            QueueRow row = queueRows[i];
-            float full = order.ship != null ? BuildTime(order.ship) : 1f;
-            total += order.remainingTime;
-
-            bool building = i == 0;
-            row.progressTrack.gameObject.SetActive(building);
-            row.progressFill.anchorMax = new Vector2(Mathf.Clamp01(1f - order.remainingTime / Mathf.Max(0.01f, full)), 1f);
-            row.time.text = building ? ShipInfo.Time(order.remainingTime) : "Queued";
-            row.time.color = building ? UIKit.TextColor : UIKit.MutedColor;
+            List<RegimentOrder> queue = currentPlanet.regimentQueue;
+            count = queue.Count;
+            for (int i = 0; i < queue.Count && i < queueRows.Count; i++)
+            {
+                RegimentOrder order = queue[i];
+                float full = Mathf.Max(0.01f, GroundWar.TrainTime(currentPlanet.owner, order.type));
+                total += order.remainingTime;
+                queueRows[i].Progress(i == 0, 1f - order.remainingTime / full, order.remainingTime);
+            }
+        }
+        else
+        {
+            List<ShipBuildOrder> queue = currentPlanet.shipBuildQueue;
+            count = queue.Count;
+            for (int i = 0; i < queue.Count && i < queueRows.Count; i++)
+            {
+                ShipBuildOrder order = queue[i];
+                float full = order.ship != null ? BuildTime(order.ship) : 1f;
+                total += order.remainingTime;
+                queueRows[i].Progress(i == 0, 1f - order.remainingTime / Mathf.Max(0.01f, full), order.remainingTime);
+            }
         }
 
-        queueSummary.text = queue.Count == 0 ? "" : $"{queue.Count}  ·  {ShipInfo.Time(total)}";
-        queueNotice.gameObject.SetActive(queue.Count == 0);
-        queueNotice.text = spied ? "Spy probe: nothing in production" : "Nothing in production";
-        if (spied && queue.Count > 0) queueSummary.text = "SPY PROBE  ·  " + queueSummary.text;
+        queueSummary.text = count == 0 ? "" : $"{count}  ·  {ShipInfo.Time(total)}";
+        queueNotice.gameObject.SetActive(count == 0);
+        queueNotice.text = spied ? "Spy probe: nothing in production" : groundMode ? "Nobody in training" : "Nothing in production";
+        if (spied && count > 0) queueSummary.text = "SPY PROBE  ·  " + queueSummary.text;
     }
 
-    // ---------------- Cards ----------------
+    private void ClearQueueRows()
+    {
+        foreach (BuildQueueRow row in queueRows) Destroy(row.gameObject);
+        queueRows.Clear();
+    }
+
+    private void RebuildQueueRows()
+    {
+        ClearQueueRows();
+        shownQueueCount = QueueCount;
+        bool cancellable = !spied;
+        if (groundMode)
+        {
+            List<RegimentOrder> queue = currentPlanet.regimentQueue;
+            for (int i = 0; i < queue.Count; i++)
+            {
+                if (queue[i].type == null) continue;
+                int captured = i;
+                BuildQueueRow row = Instantiate(queueRowPrefab, queueContent);
+                string name = queue[i].type.DisplayName;
+                Sector site = GroundWar.Region(currentPlanet, queue[i].region);
+                if (site != null) name += $"  <size=70%><color=#{ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor)}>{site.name}</color></size>";
+                row.Bind(null, BuildCard.Glyph(queue[i].type), name, cancellable, () => CancelTraining(captured));
+                queueRows.Add(row);
+            }
+        }
+        else
+        {
+            List<ShipBuildOrder> queue = currentPlanet.shipBuildQueue;
+            for (int i = 0; i < queue.Count; i++)
+            {
+                if (queue[i].ship == null) continue;
+                int captured = i;
+                BuildQueueRow row = Instantiate(queueRowPrefab, queueContent);
+                row.Bind(queue[i].ship.IconSprite, "", ShipInfo.Name(queue[i].ship), cancellable, () => Cancel(captured));
+                queueRows.Add(row);
+            }
+        }
+    }
 
     private void RebuildCards()
     {
-        foreach (BuildCard card in cards) Destroy(card.gameObject);
-        cards.Clear();
+        foreach (BuildCard card in shipCards) Destroy(card.gameObject);
+        foreach (BuildCard card in regimentCards) Destroy(card.gameObject);
+        shipCards.Clear();
+        regimentCards.Clear();
         shownRoster = Builder;
 
         IEnumerable<Ship> roster = Builder != null ? Builder.roster.Where(s => s != null) : Enumerable.Empty<Ship>();
         List<Ship> ships = roster.OrderBy(s => (int)ShipInfo.CategoryOf(s)).ThenByDescending(s => s.cost).ToList();
         foreach (Ship ship in ships)
         {
-            cards.Add(BuildCard.Create(cardContent, ship, this));
+            BuildCard card = Instantiate(cardPrefab, cardContent);
+            card.Bind(ship, this);
+            shipCards.Add(card);
         }
 
-        // Tabs only for the categories this faction actually has.
-        foreach (var tab in tabs)
+        List<RegimentType> regiments = Builder != null ? GroundRoster.Trainable(Builder) : new List<RegimentType>();
+        foreach (RegimentType type in regiments.OrderBy(t => GroundBuildings.TrainedAt(t)).ThenBy(t => t.cost))
         {
-            bool has = tab.category == null || ships.Any(s => ShipInfo.CategoryOf(s) == tab.category);
-            tab.label.transform.parent.gameObject.SetActive(has);
+            BuildCard card = Instantiate(cardPrefab, cardContent);
+            card.Bind(type, this);
+            regimentCards.Add(card);
         }
-        if (filter != null && !ships.Any(s => ShipInfo.CategoryOf(s) == filter)) filter = null;
+
+        foreach (BuildTab tab in tabs)
+        {
+            if (tab.IsGround) continue;
+            bool has = tab.category == BuildTab.All || ships.Any(s => ShipInfo.CategoryOf(s) == tab.Filter);
+            tab.gameObject.SetActive(has);
+        }
+        if (activeTab != null && !activeTab.IsGround && activeTab.Filter != null && !ships.Any(s => ShipInfo.CategoryOf(s) == activeTab.Filter))
+            activeTab = tabs.FirstOrDefault(t => t.category == BuildTab.All);
         ApplyFilter();
     }
 
-    private void SetFilter(ShipInfo.Category? category)
+    private void SelectTab(BuildTab tab)
     {
-        filter = category;
+        if (tab == null) return;
+        activeTab = tab;
+        bool wasGround = groundMode;
+        groundMode = tab.IsGround;
+        if (wasGround != groundMode) shownQueueCount = -1;
         ApplyFilter();
+        Refresh();
     }
 
     private void ApplyFilter()
     {
-        foreach (BuildCard card in cards) card.gameObject.SetActive(filter == null || ShipInfo.CategoryOf(card.Ship) == filter);
-        foreach (var tab in tabs)
-        {
-            bool active = tab.category == filter;
-            tab.label.color = active ? UIKit.TextColor : UIKit.MutedColor;
-            tab.underline.gameObject.SetActive(active);
-        }
+        ShipInfo.Category? filter = activeTab != null ? activeTab.Filter : null;
+        foreach (BuildCard card in shipCards) card.gameObject.SetActive(!groundMode && (filter == null || ShipInfo.CategoryOf(card.Ship) == filter));
+        foreach (BuildCard card in regimentCards) card.gameObject.SetActive(groundMode);
+        foreach (BuildTab tab in tabs) tab.SetActive(tab == activeTab);
         cardScroll.horizontalNormalizedPosition = 0f;
     }
-
-    // ---------------- Tooltip ----------------
 
     public void ShowTooltip(BuildCard card)
     {
         tooltipCard = card;
-        Ship ship = card.Ship;
+        tooltipText.text = card.Ship != null ? ShipSheet(card.Ship) : RegimentSheet(card.Regiment);
+
+        RectTransform canvasRect = (RectTransform)canvas.transform;
+        Vector3[] corners = new Vector3[4];
+        ((RectTransform)card.transform).GetWorldCorners(corners);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, (corners[1] + corners[2]) / 2f, null, out Vector2 cardTop);
+        dock.GetWorldCorners(corners);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, corners[1], null, out Vector2 dockTop);
+        tooltip.gameObject.SetActive(true);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(tooltip);
+        float halfWidth = tooltip.rect.width / 2f;
+        float edge = canvasRect.rect.width / 2f - 12f;
+        tooltip.anchoredPosition = new Vector2(Mathf.Clamp(cardTop.x, -edge + halfWidth, edge - halfWidth), dockTop.y + 10f);
+    }
+
+    private string ShipSheet(Ship ship)
+    {
         ShipInfo.Sheet s = ShipInfo.Stats(ship);
         string muted = "#" + ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor);
-
         System.Text.StringBuilder text = new System.Text.StringBuilder();
         text.AppendLine($"<size=26><b>{ShipInfo.Name(ship)}</b></size>");
         text.AppendLine($"<color={muted}>{ShipInfo.CategoryName(ShipInfo.CategoryOf(ship))}  ·  {ShipInfo.Role(ship)}</color>");
@@ -422,362 +624,37 @@ public class PlanetBuildPanel : MonoBehaviour
         Stat("Cost", $"${ship.cost}");
         Stat("Manpower", ship.populationCost.ToString());
         Stat("Build time", ShipInfo.Time(BuildTime(ship)));
-        tooltipText.text = text.ToString().TrimEnd();
+        return text.ToString().TrimEnd();
+    }
 
-        // Sit above the menu, lined up with the card, kept on screen.
-        RectTransform canvasRect = (RectTransform)canvas.transform;
-        Vector3[] corners = new Vector3[4];
-        ((RectTransform)card.transform).GetWorldCorners(corners);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, (corners[1] + corners[2]) / 2f, null, out Vector2 cardTop);
-        dock.GetWorldCorners(corners);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, corners[1], null, out Vector2 dockTop);
-        tooltip.gameObject.SetActive(true);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(tooltip);
-        float halfWidth = tooltip.rect.width / 2f;
-        float edge = canvasRect.rect.width / 2f - 12f;
-        tooltip.anchoredPosition = new Vector2(Mathf.Clamp(cardTop.x, -edge + halfWidth, edge - halfWidth), dockTop.y + 10f);
+    private string RegimentSheet(RegimentType type)
+    {
+        string muted = "#" + ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor);
+        System.Text.StringBuilder text = new System.Text.StringBuilder();
+        text.AppendLine($"<size=26><b>{type.DisplayName}</b></size>");
+        text.AppendLine($"<color={muted}>{BuildCard.RegimentRole(type)}  ·  {GroundBuildings.Name(GroundBuildings.TrainedAt(type))}</color>");
+        if (!string.IsNullOrEmpty(type.description)) text.AppendLine($"<size=15>{type.description}</size>");
+        text.AppendLine("<size=8> </size>");
+        void Stat(string label, string value) => text.AppendLine($"<color={muted}>{label}</color><pos=48%>{value}");
+        Stat("Strength", type.power.ToString("0"));
+        Stat("Squad", $"{type.squadSize} x {type.modelHealth:0} health");
+        Stat("Damage", $"{type.damage / Mathf.Max(0.1f, type.fireInterval):0.#} a second");
+        Stat("Range", type.range.ToString("0"));
+        Stat("Speed", type.speed.ToString("0.#"));
+        if (type.armor > 0f) Stat("Armour", $"{type.armor * 100f:0}%");
+        if (type.carryCapacity > 0) Stat("Carries", $"{type.carryCapacity} squads");
+        if (type.abilities != null && type.abilities.Length > 0) Stat("Abilities", string.Join(", ", type.abilities.Where(a => a != GroundAbility.None)));
+        text.AppendLine("<size=8> </size>");
+        Stat("Cost", $"${type.cost}");
+        Stat("Manpower", "None");
+        Stat("Train time", ShipInfo.Time(GroundWar.TrainTime(Builder, type)));
+        return text.ToString().TrimEnd();
     }
 
     public void HideTooltip(BuildCard card)
     {
         if (card != tooltipCard || tooltip == null) return;
         tooltipCard = null;
-        tooltip.gameObject.SetActive(false);
-    }
-
-    // ---------------- Queue ----------------
-
-    private void RebuildQueueRows()
-    {
-        foreach (QueueRow row in queueRows) Destroy(row.root.gameObject);
-        queueRows.Clear();
-
-        List<ShipBuildOrder> queue = currentPlanet.shipBuildQueue;
-        shownQueueCount = queue.Count;
-        for (int i = 0; i < queue.Count; i++)
-        {
-            if (queue[i].ship == null) continue;
-            queueRows.Add(QueueRowFor(queue[i].ship, i, !spied));
-        }
-    }
-
-    private QueueRow QueueRowFor(Ship ship, int index, bool cancellable = true)
-    {
-        QueueRow row = new QueueRow();
-        row.root = UIKit.Rect("Order", queueContent, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 50f));
-        UIKit.Image(row.root, UIKit.RowColor);
-        row.root.gameObject.AddComponent<LayoutElement>().preferredHeight = 50f;
-
-        RectTransform iconRect = UIKit.Rect("Icon", row.root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(44f, 40f));
-        row.icon = UIKit.Image(iconRect, Color.white);
-        row.icon.sprite = ship.IconSprite;
-        row.icon.preserveAspect = true;
-        row.icon.enabled = row.icon.sprite != null;
-
-        row.name = UIKit.Text(row.root, ShipInfo.Name(ship), 19f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        row.name.rectTransform.offsetMin = new Vector2(62f, 0f);
-        row.name.rectTransform.offsetMax = new Vector2(-52f, -6f);
-
-        row.time = UIKit.Text(row.root, "", 16f, UIKit.MutedColor, TextAlignmentOptions.BottomRight);
-        row.time.rectTransform.offsetMin = new Vector2(62f, 6f);
-        row.time.rectTransform.offsetMax = new Vector2(-52f, 0f);
-
-        row.progressTrack = UIKit.Rect("Progress", row.root, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 0f), new Vector2(62f, 11f), new Vector2(-62f - 52f - 70f, 6f));
-        UIKit.Image(row.progressTrack, new Color(1f, 1f, 1f, 0.12f));
-        row.progressFill = UIKit.Rect("Fill", row.progressTrack, Vector2.zero, new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
-        UIKit.Image(row.progressFill, UIKit.Accent);
-
-        if (!cancellable) return row; // An enemy queue seen through a spy probe.
-        RectTransform cancel = UIKit.Rect("Cancel", row.root, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(36f, 36f));
-        Image cancelBackground = UIKit.Image(cancel, new Color(1f, 1f, 1f, 0.06f), true);
-        UIKit.Text(cancel, "×", 26f, Warning, TextAlignmentOptions.Center);
-        Button button = cancel.gameObject.AddComponent<Button>();
-        button.targetGraphic = cancelBackground;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = new Color(1f, 1f, 1f, 3f);
-        button.colors = colors;
-        int captured = index;
-        button.onClick.AddListener(() => Cancel(captured));
-        return row;
-    }
-
-    // ---------------- Layout ----------------
-
-    private void Build()
-    {
-        canvas = UIKit.Canvas("BuildMenuCanvas", 40, transform);
-
-        dock = UIKit.Rect("BuildMenu", canvas.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(-40f, DockHeight));
-        UIKit.Image(dock, UIKit.PanelColor, true);
-        RectTransform rule = UIKit.Rect("Rule", dock, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 2f));
-        UIKit.Image(rule, new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.55f));
-
-        BuildPlanetColumn();
-        BuildShipyard();
-        BuildQueueColumn();
-        BuildTooltip();
-        BuildActions();
-    }
-
-    // Buttons sitting on top of the dock for your own planets: lay out how it defends, order a fleet
-    // delivered here from every shipyard, or (at a shipyard) build a designed fleet right here.
-    private void BuildActions()
-    {
-        actions = UIKit.Rect("Actions", dock, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(0f, 8f), new Vector2(760f, 42f));
-        HorizontalLayoutGroup row = actions.gameObject.AddComponent<HorizontalLayoutGroup>();
-        row.spacing = 8f;
-        row.childControlWidth = true;
-        row.childControlHeight = true;
-        row.childForceExpandWidth = false;
-
-        UIBits.PillButton defense = UIBits.Button(actions, "DEFENSE LAYOUT", 15f, new Vector2(200f, 42f), () => DefensePlanner.Open(currentPlanet));
-        defense.background.color = UIKit.PanelColor;
-        UIBits.PillButton send = UIBits.Button(actions, "BUILD & SEND HERE", 15f, new Vector2(230f, 42f), () => ProductionWindow.Open(currentPlanet));
-        send.background.color = UIKit.PanelColor;
-        yardOrderButton = UIBits.Button(actions, "BUILD FLEET AT THIS YARD", 15f, new Vector2(280f, 42f), () => ProductionWindow.Open(currentPlanet, currentPlanet));
-        yardOrderButton.background.color = UIKit.PanelColor;
-        probeButton = UIBits.Button(actions, "SPY PROBE", 15f, new Vector2(220f, 42f), () =>
-        {
-            if (SpyProbes.Queue(currentPlanet)) Refresh();
-        });
-        probeButton.background.color = UIKit.PanelColor;
-    }
-
-    // A full-height column pinned to the dock's left or right edge.
-    private RectTransform SideColumn(string name, bool right, float width)
-    {
-        float x = right ? 1f : 0f;
-        return UIKit.Rect(name, dock, new Vector2(x, 0f), new Vector2(x, 1f), new Vector2(x, 0.5f), Vector2.zero, new Vector2(width, 0f));
-    }
-
-    // A label spanning a column, its top this far below the column's top.
-    private static TMP_Text TopLabel(Transform parent, float size, Color color, float top, float height)
-    {
-        TMP_Text label = UIKit.Text(parent, "", size, color, TextAlignmentOptions.TopLeft);
-        RectTransform rect = label.rectTransform;
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(1f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(4f, -top);
-        rect.sizeDelta = new Vector2(-40f, height);
-        return label;
-    }
-
-    private static TMP_Text Heading(Transform parent, string text, Vector2 position)
-    {
-        TMP_Text heading = UIKit.Text(parent, text, 16f, UIKit.MutedColor, TextAlignmentOptions.TopLeft);
-        heading.characterSpacing = 8f;
-        RectTransform rect = heading.rectTransform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = new Vector2(300f, 24f);
-        return heading;
-    }
-
-    private static RectTransform Divider(RectTransform parent, bool rightEdge)
-    {
-        float x = rightEdge ? 1f : 0f;
-        RectTransform line = UIKit.Rect("Divider", parent, new Vector2(x, 0f), new Vector2(x, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1f, -32f));
-        UIKit.Image(line, new Color(1f, 1f, 1f, 0.08f));
-        return line;
-    }
-
-    private void BuildPlanetColumn()
-    {
-        RectTransform column = SideColumn("Planet", false, LeftWidth);
-        Divider(column, true);
-
-        planetName = TopLabel(column, 32f, UIKit.TextColor, 14f, 44f);
-        planetName.fontStyle = FontStyles.Bold;
-        planetName.enableAutoSizing = true;
-        planetName.fontSizeMin = 20f;
-        planetName.fontSizeMax = 32f;
-
-        ownerName = TopLabel(column, 16f, UIKit.MutedColor, 60f, 24f);
-        ownerName.characterSpacing = 6f;
-
-        Heading(column, "STRUCTURES", new Vector2(24f, -100f));
-
-        RectTransform list = UIKit.Rect("Structures", column, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(-40f, 3 * 58f + 2 * 6f));
-        UIKit.List(list, 6f);
-        structures.Add(StructureRowFor(list, "Tax Office", BuildTaxOffice));
-        structures.Add(StructureRowFor(list, "Capital Shipyard", BuildCapitalShipyard));
-        structures.Add(StructureRowFor(list, "Battle Station", () =>
-        {
-            if (currentPlanet != null && currentPlanet.hasBattleStation) DemolishBattleStation();
-            else BuildBattleStation();
-        }));
-    }
-
-    private StructureRow StructureRowFor(RectTransform list, string title, UnityEngine.Events.UnityAction action)
-    {
-        RectTransform row = UIKit.Rect(title, list, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 58f));
-        UIKit.Image(row, UIKit.RowColor);
-        row.gameObject.AddComponent<LayoutElement>().preferredHeight = 58f;
-
-        TMP_Text name = UIKit.Text(row, title, 20f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        name.rectTransform.offsetMin = new Vector2(14f, 0f);
-        name.rectTransform.offsetMax = new Vector2(-128f, -7f);
-
-        TMP_Text status = UIKit.Text(row, "", 14f, UIKit.MutedColor, TextAlignmentOptions.BottomLeft);
-        status.rectTransform.offsetMin = new Vector2(14f, 8f);
-        status.rectTransform.offsetMax = new Vector2(-128f, 0f);
-        status.textWrappingMode = TextWrappingModes.NoWrap;
-        status.overflowMode = TextOverflowModes.Ellipsis;
-
-        RectTransform buttonRect = UIKit.Rect("Action", row, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(112f, 40f));
-        Image background = UIKit.Image(buttonRect, Color.clear, true);
-        TMP_Text label = UIKit.Text(buttonRect, "", 15f, UIKit.Accent, TextAlignmentOptions.Center);
-        label.fontStyle = FontStyles.Bold;
-        label.enableAutoSizing = true;
-        label.fontSizeMin = 11f;
-        label.fontSizeMax = 15f;
-        label.rectTransform.offsetMin = new Vector2(6f, 0f);
-        label.rectTransform.offsetMax = new Vector2(-6f, 0f);
-        Button button = buttonRect.gameObject.AddComponent<Button>();
-        button.targetGraphic = background;
-        ColorBlock colors = button.colors;
-        colors.highlightedColor = new Color(1f, 1f, 1f, 2.2f);
-        colors.disabledColor = Color.white;
-        button.colors = colors;
-        button.onClick.AddListener(action);
-
-        return new StructureRow { title = name, status = status, button = button, buttonLabel = label, buttonBackground = background };
-    }
-
-    private void BuildShipyard()
-    {
-        RectTransform column = UIKit.Fill("Shipyard", dock);
-        column.offsetMin = new Vector2(LeftWidth, 0f);
-        column.offsetMax = new Vector2(-RightWidth, 0f);
-
-        Heading(column, "SHIPYARD", new Vector2(24f, -16f));
-        shipyardHint = UIKit.Text(column, "Click to build  ·  Shift-click for five", 14f, UIKit.MutedColor, TextAlignmentOptions.TopRight);
-        shipyardHint.rectTransform.offsetMax = new Vector2(-24f, -18f);
-
-        // Category tabs: only the ones the faction has are shown (see RebuildCards).
-        tabBar = UIKit.Rect("Tabs", column, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(150f, -8f), new Vector2(700f, 36f));
-        HorizontalLayoutGroup tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
-        tabLayout.spacing = 4f;
-        tabLayout.childControlWidth = true;
-        tabLayout.childControlHeight = true;
-        tabLayout.childForceExpandWidth = false;
-        AddTab(null, "ALL");
-        foreach (ShipInfo.Category category in ShipInfo.Categories) AddTab(category, ShipInfo.CategoryName(category).ToUpperInvariant());
-
-        RectTransform viewport = UIKit.Rect("Cards", column, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        viewport.offsetMin = new Vector2(20f, 14f);
-        viewport.offsetMax = new Vector2(-20f, -56f);
-        UIKit.Image(viewport, new Color(0f, 0f, 0f, 0.01f), true);
-        viewport.gameObject.AddComponent<RectMask2D>();
-
-        cardContent = UIKit.Rect("Content", viewport, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, Vector2.zero);
-        HorizontalLayoutGroup cardLayout = cardContent.gameObject.AddComponent<HorizontalLayoutGroup>();
-        cardLayout.spacing = 12f;
-        cardLayout.childControlWidth = true;
-        cardLayout.childControlHeight = true;
-        cardLayout.childForceExpandWidth = false;
-        cardLayout.childForceExpandHeight = true;
-        cardContent.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        cardScroll = viewport.gameObject.AddComponent<ScrollRect>();
-        cardScroll.content = cardContent;
-        cardScroll.viewport = viewport;
-        cardScroll.horizontal = true;
-        cardScroll.vertical = false;
-        cardScroll.movementType = ScrollRect.MovementType.Clamped;
-        cardScroll.scrollSensitivity = 60f;
-
-        // A thin bar under the cards, shown only when the roster is wider than the panel.
-        RectTransform track = UIKit.Rect("Scrollbar", column, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 5f), new Vector2(-40f, 4f));
-        UIKit.Image(track, new Color(1f, 1f, 1f, 0.06f), true);
-        RectTransform slidingArea = UIKit.Fill("Sliding Area", track);
-        RectTransform handle = UIKit.Fill("Handle", slidingArea);
-        Image handleImage = UIKit.Image(handle, new Color(UIKit.Accent.r, UIKit.Accent.g, UIKit.Accent.b, 0.6f), true);
-        Scrollbar scrollbar = track.gameObject.AddComponent<Scrollbar>();
-        scrollbar.handleRect = handle;
-        scrollbar.targetGraphic = handleImage;
-        scrollbar.direction = Scrollbar.Direction.LeftToRight;
-        cardScroll.horizontalScrollbar = scrollbar;
-        cardScroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
-
-        shipyardNotice = UIKit.Text(column, "", 24f, UIKit.MutedColor, TextAlignmentOptions.Center);
-        shipyardNotice.rectTransform.offsetMax = new Vector2(0f, -40f);
-        shipyardNotice.characterSpacing = 6f;
-    }
-
-    private void AddTab(ShipInfo.Category? category, string title)
-    {
-        RectTransform rect = UIKit.Rect(title, tabBar, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
-        LayoutElement layout = rect.gameObject.AddComponent<LayoutElement>();
-        layout.preferredWidth = 24f + title.Length * 11.5f;
-        Image hit = UIKit.Image(rect, new Color(0f, 0f, 0f, 0.01f), true);
-
-        TMP_Text label = UIKit.Text(rect, title, 15f, UIKit.MutedColor, TextAlignmentOptions.Center);
-        label.characterSpacing = 4f;
-        label.fontStyle = FontStyles.Bold;
-
-        RectTransform underline = UIKit.Rect("Underline", rect, new Vector2(0.15f, 0f), new Vector2(0.85f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 2f), new Vector2(0f, 2f));
-        UIKit.Image(underline, UIKit.Accent);
-        underline.gameObject.SetActive(false);
-
-        Button button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = hit;
-        button.transition = Selectable.Transition.None;
-        button.onClick.AddListener(() => SetFilter(category));
-        tabs.Add((category, label, underline));
-    }
-
-    private void BuildQueueColumn()
-    {
-        RectTransform column = SideColumn("Queue", true, RightWidth);
-        Divider(column, false);
-
-        Heading(column, "BUILD QUEUE", new Vector2(24f, -16f));
-        queueSummary = UIKit.Text(column, "", 16f, UIKit.TextColor, TextAlignmentOptions.TopRight);
-        queueSummary.rectTransform.offsetMax = new Vector2(-24f, -16f);
-
-        RectTransform viewport = UIKit.Rect("Orders", column, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        viewport.offsetMin = new Vector2(20f, 14f);
-        viewport.offsetMax = new Vector2(-20f, -50f);
-        UIKit.Image(viewport, new Color(0f, 0f, 0f, 0.01f), true);
-        viewport.gameObject.AddComponent<RectMask2D>();
-
-        queueContent = UIKit.Rect("Content", viewport, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
-        UIKit.List(queueContent, 6f);
-        queueContent.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>();
-        scroll.content = queueContent;
-        scroll.viewport = viewport;
-        scroll.horizontal = false;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 40f;
-
-        queueNotice = UIKit.Text(column, "", 18f, UIKit.MutedColor, TextAlignmentOptions.Center);
-        queueNotice.rectTransform.offsetMax = new Vector2(0f, -40f);
-    }
-
-    private void BuildTooltip()
-    {
-        tooltip = UIKit.Rect("Tooltip", canvas.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(400f, 0f));
-        UIKit.Image(tooltip, new Color(0.03f, 0.05f, 0.08f, 0.97f));
-        RectTransform edge = UIKit.Rect("Edge", tooltip, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(3f, 0f));
-        UIKit.Image(edge, UIKit.Accent);
-
-        VerticalLayoutGroup layout = tooltip.gameObject.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(22, 20, 16, 18);
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        tooltip.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        RectTransform textRect = UIKit.Rect("Text", tooltip, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-        tooltipText = textRect.gameObject.AddComponent<TextMeshProUGUI>();
-        tooltipText.fontSize = 18f;
-        tooltipText.color = UIKit.TextColor;
-        tooltipText.lineSpacing = 6f;
-        tooltipText.raycastTarget = false;
-        tooltipText.richText = true;
         tooltip.gameObject.SetActive(false);
     }
 }

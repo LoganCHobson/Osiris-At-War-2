@@ -70,7 +70,8 @@ public class ReplayPlayer : MonoBehaviour
 
         Camera = gameObject.AddComponent<ReplayCamera>();
         Camera.Begin(this);
-        gameObject.AddComponent<ReplayHud>().Begin(this);
+        ReplayHud hud = UIPrefabs.Spawn<ReplayHud>("ReplayHud", transform);
+        if (hud != null) hud.Begin(this);
         Debug.Log(recorder.Summary());
     }
 

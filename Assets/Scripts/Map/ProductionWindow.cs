@@ -3,19 +3,9 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
-// The galactic map's production screen (P, the PRODUCTION button, or BUILD & SEND HERE on a planet):
-//   left   - your saved fleet designs
-//   centre - the fleet designer: name it, set how many of each ship class
-//   right  - order the design: where it should go, which shipyard(s) build it, and every shipyard's
-//            current work at a glance so you never lose track of what's being built where.
-// Ordering spreads the ships over the chosen yards (soonest finish first) and each finished batch flies
-// to the destination on its own - see ProductionOrders.
 public class ProductionWindow : MonoBehaviour
 {
-    private const float Width = 1260f;
-    private const float Height = 720f;
     private const float RefreshInterval = 0.25f;
 
     private static ProductionWindow instance;
@@ -32,18 +22,29 @@ public class ProductionWindow : MonoBehaviour
     private Planet destination;
     private Planet onlyYard;
 
-    private RectTransform window;
-    private RectTransform designList;
-    private TMP_InputField nameField;
-    private RectTransform shipList;
-    private TMP_Text totals;
-    private UIBits.PillButton destinationButton;
+    public RectTransform window;
+    public PillButtonView hudButton;
+    public PillButtonView closeButton;
+    public RectTransform designList;
+    public PillButtonView newDesignButton;
+    public PillButtonView deleteDesignButton;
+    public TMP_InputField nameField;
+    public RectTransform shipList;
+    public TMP_Text totals;
+    public PillButtonView saveDesignButton;
+    public PillButtonView destinationButton;
+    public SelectorView yardCycler;
+    public PillButtonView orderButton;
+    public PillButtonView keepToppedButton;
+    public PillButtonView clearStandingButton;
+    public TMP_Text orderResult;
+    public TMP_Text standingLabel;
+    public RectTransform yardList;
+    public PillButtonView designRowPrefab;
+    public ProductionShipRow shipRowPrefab;
+    public TextRowView yardRowPrefab;
+
     private static bool PickingDestination => GalacticMapManager.Instance != null && GalacticMapManager.Instance.IsPickingPlanet;
-    private UIBits.Cycler yardCycler;
-    private UIBits.PillButton orderButton;
-    private TMP_Text orderResult;
-    private TMP_Text standingLabel;
-    private RectTransform yardList;
     private readonly List<(Ship ship, TMP_Text count)> shipRows = new List<(Ship, TMP_Text)>();
     private float nextRefreshAt;
 
@@ -57,14 +58,13 @@ public class ProductionWindow : MonoBehaviour
     private static void AttachTo(Scene scene)
     {
         if (scene.name != "GalacticMap" || instance != null) return;
-        instance = new GameObject("ProductionWindow").AddComponent<ProductionWindow>();
+        instance = UIPrefabs.Spawn<ProductionWindow>("ProductionWindow");
     }
 
-    // destination: preselect where the fleet goes. yard: preselect building only at this shipyard.
     public static void Open(Planet destination = null, Planet yard = null)
     {
-        if (instance == null) instance = new GameObject("ProductionWindow").AddComponent<ProductionWindow>();
-        instance.Show(destination, yard);
+        if (instance == null) instance = UIPrefabs.Spawn<ProductionWindow>("ProductionWindow");
+        if (instance != null) instance.Show(destination, yard);
     }
 
     public static void Close()
@@ -75,9 +75,30 @@ public class ProductionWindow : MonoBehaviour
 
     private void Awake()
     {
-        Canvas canvas = UIKit.Canvas("ProductionCanvas", 80, transform);
-        BuildHudButton(canvas.transform);
-        BuildWindow(canvas.transform);
+        instance = this;
+        hudButton.button.onClick.AddListener(() =>
+        {
+            if (IsOpen) Close();
+            else Show(null, null);
+        });
+        closeButton.button.onClick.AddListener(Close);
+        newDesignButton.button.onClick.AddListener(NewDesign);
+        deleteDesignButton.button.onClick.AddListener(DeleteDesign);
+        nameField.onEndEdit.AddListener(value =>
+        {
+            draft.name = string.IsNullOrWhiteSpace(value) ? "Unnamed Fleet" : value.Trim();
+        });
+        saveDesignButton.button.onClick.AddListener(SaveDesign);
+        destinationButton.button.onClick.AddListener(PickDestinationOnMap);
+        yardCycler.onChange = i =>
+        {
+            onlyYard = i > 0 && i - 1 < yards.Count ? yards[i - 1] : null;
+            RefreshYards();
+            RefreshTotals();
+        };
+        orderButton.button.onClick.AddListener(Order);
+        keepToppedButton.button.onClick.AddListener(SetStandingOrder);
+        clearStandingButton.button.onClick.AddListener(ClearStandingOrder);
         window.gameObject.SetActive(false);
     }
 
@@ -149,8 +170,6 @@ public class ProductionWindow : MonoBehaviour
         RefreshTotals();
     }
 
-    // ---------------- Designs ----------------
-
     private void RebuildDesignList()
     {
         UIBits.Clear(designList);
@@ -158,10 +177,9 @@ public class ProductionWindow : MonoBehaviour
         {
             int index = i;
             FleetDesign design = designs[i];
-            UIBits.PillButton button = UIBits.Button(designList, $"{design.name}  ({design.ShipCount})", 17f, new Vector2(0f, 40f), () => SelectDesign(index));
-            button.label.alignment = TextAlignmentOptions.MidlineLeft;
-            button.label.rectTransform.offsetMin = new Vector2(14f, 0f);
-            button.label.color = UIKit.TextColor;
+            PillButtonView button = Instantiate(designRowPrefab, designList, false);
+            button.label.text = $"{design.name}  ({design.ShipCount})";
+            button.button.onClick.AddListener(() => SelectDesign(index));
             button.background.color = index == selected ? UIBits.Selected : UIKit.RowColor;
         }
     }
@@ -225,34 +243,15 @@ public class ProductionWindow : MonoBehaviour
 
         foreach (Ship ship in faction.roster.Where(s => s != null))
         {
-            RectTransform row = UIKit.Rect(ship.name, shipList, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 52f));
-            UIKit.Image(row, UIKit.RowColor);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 52f;
-
-            RectTransform iconRect = UIKit.Rect("Icon", row, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(44f, 44f));
-            Image icon = UIKit.Image(iconRect, Color.white);
-            icon.sprite = ship.IconSprite;
-            icon.preserveAspect = true;
-            icon.enabled = icon.sprite != null;
-
-            TMP_Text name = UIKit.Text(row, $"{ShipInfo.Name(ship)}\n<size=13><color=#{ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor)}>${ship.cost}  ·  {ship.populationCost} MP  ·  {ShipInfo.Time(faction.BuildTime(ship))}</color></size>", 17f, UIKit.TextColor, TextAlignmentOptions.MidlineLeft);
-            name.rectTransform.offsetMin = new Vector2(62f, 0f);
-            name.rectTransform.offsetMax = new Vector2(-150f, 0f);
-
-            RectTransform controls = UIKit.Rect("Count", row, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(136f, 36f));
-            HorizontalLayoutGroup layout = controls.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 4f;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = false;
-
+            ProductionShipRow row = Instantiate(shipRowPrefab, shipList, false);
+            row.name = ship.name;
+            row.icon.sprite = ship.IconSprite;
+            row.icon.enabled = row.icon.sprite != null;
+            row.title.text = $"{ShipInfo.Name(ship)}\n<size=13><color=#{ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor)}>${ship.cost}  ·  {ship.populationCost} MP  ·  {ShipInfo.Time(faction.BuildTime(ship))}</color></size>";
             Ship captured = ship;
-            UIBits.Button(controls, "-", 20f, new Vector2(36f, 36f), () => Adjust(captured, -1));
-            RectTransform countRect = UIKit.Rect("Value", controls, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 36f));
-            countRect.gameObject.AddComponent<LayoutElement>().preferredWidth = 56f;
-            TMP_Text count = UIKit.Text(countRect, "0", 20f, UIKit.TextColor, TextAlignmentOptions.Center);
-            UIBits.Button(controls, "+", 20f, new Vector2(36f, 36f), () => Adjust(captured, 1));
-
+            row.minus.button.onClick.AddListener(() => Adjust(captured, -1));
+            row.plus.button.onClick.AddListener(() => Adjust(captured, 1));
+            TMP_Text count = row.count;
             shipRows.Add((ship, count));
         }
         RefreshCounts();
@@ -288,8 +287,6 @@ public class ProductionWindow : MonoBehaviour
         orderButton.Set(onlyYard != null ? $"BUILD AT {onlyYard.planetName.ToUpperInvariant()}" : "ORDER FLEET", canOrder);
     }
 
-    // ---------------- Ordering ----------------
-
     private void RefreshOrderControls()
     {
         string where = destination != null ? destination.planetName + (destination.hasCapitalShipyard ? "  (shipyard)" : "") : "none";
@@ -300,7 +297,6 @@ public class ProductionWindow : MonoBehaviour
         yardCycler.SetOptions(yardOptions, onlyYard != null ? yards.IndexOf(onlyYard) + 1 : 0);
     }
 
-    // Hide the window and let the player click the destination planet on the map; come back either way.
     private void PickDestinationOnMap()
     {
         GalacticMapManager map = GalacticMapManager.Instance;
@@ -337,8 +333,6 @@ public class ProductionWindow : MonoBehaviour
         RefreshTotals();
     }
 
-    // A standing order keeps the chosen destination topped up to the current design, for as long as you
-    // hold the planet (see StandingOrders).
     private void SetStandingOrder()
     {
         if (destination == null || draft.ShipCount == 0)
@@ -375,9 +369,9 @@ public class ProductionWindow : MonoBehaviour
 
         foreach (Planet yard in ProductionOrders.Shipyards(faction))
         {
-            RectTransform row = UIKit.Rect(yard.planetName, yardList, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 58f));
-            UIKit.Image(row, yard == onlyYard ? UIBits.Selected : UIKit.RowColor);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 58f;
+            TextRowView row = Instantiate(yardRowPrefab, yardList, false);
+            row.name = yard.planetName;
+            row.background.color = yard == onlyYard ? UIBits.Selected : UIKit.RowColor;
 
             List<ShipBuildOrder> queue = yard.shipBuildQueue;
             string muted = "#" + ColorUtility.ToHtmlStringRGBA(UIKit.MutedColor);
@@ -386,111 +380,13 @@ public class ProductionWindow : MonoBehaviour
             string detail = queue.Count <= 1 ? "" : $"  ·  +{queue.Count - 1} queued, {ShipInfo.Time(ProductionOrders.QueueTime(yard))} total";
             if (deliveries.Length > 0) detail += $"  ·  {deliveries}";
 
-            TMP_Text text = UIKit.Text(row, $"<b>{yard.planetName}</b>   {now}\n<size=13><color={muted}>{detail.TrimStart(' ', '·')}</color></size>", 16f, UIKit.TextColor, TextAlignmentOptions.MidlineLeft);
-            text.rectTransform.offsetMin = new Vector2(12f, 0f);
-            text.rectTransform.offsetMax = new Vector2(-8f, 0f);
-            text.textWrappingMode = TextWrappingModes.Normal;
-            text.overflowMode = TextOverflowModes.Ellipsis;
+            row.label.text = $"<b>{yard.planetName}</b>   {now}\n<size=13><color={muted}>{detail.TrimStart(' ', '·')}</color></size>";
         }
 
-        if (yardList.childCount == 0)
+        if (ProductionOrders.Shipyards(faction).Count == 0)
         {
-            TMP_Text none = UIBits.Heading(yardList, "NO SHIPYARDS - BUILD A CAPITAL SHIPYARD FIRST");
-            none.color = new Color(1f, 0.45f, 0.4f);
+            TextRowView none = Instantiate(yardRowPrefab, yardList, false);
+            none.Set("NO SHIPYARDS - BUILD A CAPITAL SHIPYARD FIRST", 15f, new Color(1f, 0.45f, 0.4f), 26f, false);
         }
-    }
-
-    // ---------------- Layout ----------------
-
-    private void BuildHudButton(Transform canvas)
-    {
-        UIBits.PillButton button = UIBits.Button(canvas, "PRODUCTION  [P]", 16f, new Vector2(220f, 44f), () =>
-        {
-            if (IsOpen) Close();
-            else Show(null, null);
-        });
-        RectTransform rect = (RectTransform)button.button.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 1f);
-        rect.anchoredPosition = new Vector2(-16f, -16f);
-        button.background.color = UIKit.PanelColor;
-    }
-
-    private void BuildWindow(Transform canvas)
-    {
-        RectTransform shade = UIKit.Fill("Shade", canvas);
-        UIKit.Image(shade, new Color(0f, 0f, 0f, 0.45f), true);
-        window = shade;
-
-        RectTransform panel = UIKit.Rect("Production", shade, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(Width, Height));
-        UIKit.Image(panel, UIKit.PanelColor, true);
-        RectTransform rule = UIKit.Rect("Rule", panel, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 2f));
-        UIKit.Image(rule, UIKit.Accent);
-
-        TMP_Text title = UIKit.Text(panel, "PRODUCTION", 28f, UIKit.TextColor, TextAlignmentOptions.TopLeft);
-        title.characterSpacing = 10f;
-        title.rectTransform.offsetMin = new Vector2(28f, 0f);
-        title.rectTransform.offsetMax = new Vector2(0f, -18f);
-
-        UIBits.PillButton close = UIBits.Button(panel, "CLOSE  [ESC]", 15f, new Vector2(150f, 38f), Close);
-        RectTransform closeRect = (RectTransform)close.button.transform;
-        closeRect.anchorMin = closeRect.anchorMax = closeRect.pivot = new Vector2(1f, 1f);
-        closeRect.anchoredPosition = new Vector2(-20f, -16f);
-
-        // Left: designs.
-        RectTransform left = UIBits.Column(panel, 28f, 270f, 76f, 24f, 8f);
-        UIBits.Heading(left, "FLEET DESIGNS");
-        designList = UIBits.ScrollList(UIBits.Flexible(left, 200f), 6f);
-        UIBits.Button(left, "NEW DESIGN", 15f, new Vector2(0f, 40f), NewDesign);
-        UIBits.Button(left, "DELETE DESIGN", 15f, new Vector2(0f, 40f), DeleteDesign);
-
-        // Centre: designer.
-        RectTransform centre = UIBits.Column(panel, 322f, 470f, 76f, 24f, 8f);
-        UIBits.Heading(centre, "DESIGNER");
-        nameField = UIBits.InputField(centre, "Fleet name", 42f, value =>
-        {
-            draft.name = string.IsNullOrWhiteSpace(value) ? "Unnamed Fleet" : value.Trim();
-        });
-        shipList = UIBits.ScrollList(UIBits.Flexible(centre, 260f), 4f);
-        totals = UIBits.Heading(centre, "");
-        totals.characterSpacing = 0f;
-        totals.fontSize = 15f;
-        totals.richText = true;
-        UIBits.Button(centre, "SAVE DESIGN", 15f, new Vector2(0f, 40f), SaveDesign);
-
-        // Right: order + shipyards.
-        RectTransform right = UIBits.Column(panel, 816f, 416f, 76f, 24f, 8f);
-        UIBits.Heading(right, "ORDER");
-        // Picked on the map, not from a list of names: the window steps aside, the player clicks a planet.
-        destinationButton = UIBits.Button(right, "DELIVER TO", 15f, new Vector2(0f, 48f), PickDestinationOnMap);
-        yardCycler = UIBits.CyclerRow(right, "BUILD AT", 48f, i =>
-        {
-            onlyYard = i > 0 && i - 1 < yards.Count ? yards[i - 1] : null;
-            RefreshYards();
-            RefreshTotals();
-        });
-        orderButton = UIBits.Button(right, "ORDER FLEET", 17f, new Vector2(0f, 48f), Order);
-
-        RectTransform standingRow = UIKit.Rect("Standing", right, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 38f));
-        standingRow.gameObject.AddComponent<LayoutElement>().preferredHeight = 38f;
-        HorizontalLayoutGroup standingLayout = standingRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-        standingLayout.spacing = 6f;
-        standingLayout.childControlWidth = true;
-        standingLayout.childControlHeight = true;
-        standingLayout.childForceExpandWidth = true;
-        UIBits.Button(standingRow, "KEEP TOPPED UP", 14f, new Vector2(205f, 38f), SetStandingOrder);
-        UIBits.Button(standingRow, "CLEAR STANDING", 14f, new Vector2(205f, 38f), ClearStandingOrder);
-        standingLabel = UIBits.Heading(right, "");
-        standingLabel.characterSpacing = 0f;
-        standingLabel.fontSize = 13f;
-        standingLabel.richText = true;
-        orderResult = UIBits.Heading(right, "");
-        orderResult.characterSpacing = 0f;
-        orderResult.fontSize = 14f;
-        orderResult.color = UIKit.TextColor;
-        orderResult.textWrappingMode = TextWrappingModes.Normal;
-        ((RectTransform)orderResult.transform.parent).GetComponent<LayoutElement>().preferredHeight = 40f;
-
-        UIBits.Heading(right, "SHIPYARDS");
-        yardList = UIBits.ScrollList(UIBits.Flexible(right, 160f), 4f);
     }
 }

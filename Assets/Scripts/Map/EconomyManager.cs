@@ -29,6 +29,8 @@ public class EconomyManager : MonoBehaviour
         }
 
         AdvanceBuildQueues();
+        GroundWar.Tick(Time.deltaTime);
+        Planet.TickConstruction(Time.deltaTime);
         StandingOrders.Tick(Time.time);
     }
 
@@ -40,19 +42,21 @@ public class EconomyManager : MonoBehaviour
         {
             if (planet.owner != null)
             {
-                GalacticState.Instance.AddCurrency(planet.owner, Planet.BaseIncome + (planet.hasTaxOffice ? Planet.TaxOfficeIncome : 0));
+                float income = (Planet.BaseIncome + (planet.hasTaxOffice ? Planet.TaxOfficeIncome : 0)) * GroundCampaign.IncomeFactor(planet);
+                GalacticState.Instance.AddCurrency(planet.owner, Mathf.RoundToInt(income));
             }
         }
     }
 
     private void AdvanceBuildQueues()
     {
-        foreach (Planet planet in FindObjectsByType<Planet>(FindObjectsSortMode.None))
+        for (int i = Planet.All.Count - 1; i >= 0; i--)
         {
-            if (planet.shipBuildQueue.Count == 0) continue;
+            Planet planet = Planet.All[i];
+            if (planet == null || planet.shipBuildQueue.Count == 0 || GroundWar.ProductionHalted(planet)) continue;
 
             ShipBuildOrder order = planet.shipBuildQueue[0];
-            order.remainingTime -= Time.deltaTime;
+            order.remainingTime -= Time.deltaTime * GroundBuildings.ShipBuildSpeed(planet, order.ship);
 
             if (order.remainingTime <= 0f)
             {

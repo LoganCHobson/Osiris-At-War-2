@@ -21,6 +21,7 @@ public class SaveData
     public List<StandingOrders.Order> standingOrders = new List<StandingOrders.Order>();
     public List<string> heroesJoined = new List<string>();
     public List<string> heroesFallen = new List<string>();
+    public List<string> groundHeroesFallen = new List<string>();
     public List<Rivals.Dossier> rivals = new List<Rivals.Dossier>(); // what each warlord admiral remembers
 
     // Shown in the save list.
@@ -46,7 +47,57 @@ public class PlanetSave
     public bool hasCapitalShipyard;
     public int shipyardTier; // 0 in saves from before tiers (= Shipyards.LegacyTier)
     public bool hasBattleStation;
+    public bool pendingStation;
+    public int pendingYardTier;
+    public float constructionRemaining;
+    public float constructionTotal;
     public List<BuildSave> buildQueue = new List<BuildSave>();
+    public List<SectorSave> sectors = new List<SectorSave>();
+    public List<RegimentOrderSave> regimentQueue = new List<RegimentOrderSave>();
+}
+
+[System.Serializable]
+public class SectorSave
+{
+    public int kind;
+    public int index = -1;
+    public string name;
+    public bool capital;
+    public List<int> slotKinds = new List<int>();
+    public List<float> slotProgress = new List<float>();
+    public string owner;
+    public List<ArmySave> troops = new List<ArmySave>();
+    public int ruinedMask;
+    public float repairTimer;
+    public float avanti;
+    public float humans;
+    public float captives;
+    public float unrest;
+    public float siegeTime;
+    public float deportProgress;
+    public bool deporting;
+    public string captiveHero;
+    public bool peopled;
+    public float bombardment;
+}
+
+[System.Serializable]
+public class ArmySave
+{
+    public string type;
+    public string name;
+    public float strength;
+    public int xp;
+    public string hero;
+}
+
+[System.Serializable]
+public class RegimentOrderSave
+{
+    public string type;
+    public float remainingTime;
+    public string hero;
+    public int region = -1;
 }
 
 [System.Serializable]
@@ -68,6 +119,11 @@ public class FleetSave
     public List<string> names = new List<string>();
     public List<string> heroes = new List<string>();
     public List<int> xp = new List<int>(); // Parallel to roster: veterancy (older saves have none = green).
+    public List<string> armyTypes = new List<string>();
+    public List<string> armyNames = new List<string>();
+    public List<float> armyStrengths = new List<float>();
+    public List<int> armyXp = new List<int>();
+    public List<string> armyHeroes = new List<string>();
     public GalacticFleet.TravelState travel;
 }
 

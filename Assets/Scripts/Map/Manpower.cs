@@ -1,7 +1,8 @@
 public static class Manpower
 {
-    public static int PerPlanet = 3;
-    public static int PerCapitalShipyard = 25;
+    public static int PerPlanet = 5;
+    public static int PerCapitalShipyard = 40;
+    public static int PerTransport = 1;
 
     public static int Cap(Faction faction)
     {
@@ -23,9 +24,10 @@ public static class Manpower
         foreach (GalacticFleet fleet in GalacticFleet.All)
         {
             if (fleet == null || fleet.faction != faction) continue;
-            foreach (Ship ship in fleet.ships)
+            foreach (ShipEntry entry in fleet.ships)
             {
-                if (ship != null) used += ship.populationCost;
+                if (entry == null || entry.type == null) continue;
+                used += entry.IsTransport ? PerTransport : entry.type.populationCost;
             }
         }
         foreach (Planet planet in Planet.All)

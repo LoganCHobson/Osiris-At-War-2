@@ -1,8 +1,6 @@
 using TMPro;
 using UnityEngine;
 
-// A short message at the bottom of the screen ("Game saved") that fades away. Survives scene loads so a
-// message shown just before loading still appears.
 public class Toast : MonoBehaviour
 {
     private const float Duration = 2.4f;
@@ -10,8 +8,8 @@ public class Toast : MonoBehaviour
 
     private static Toast instance;
 
-    private CanvasGroup group;
-    private TMP_Text label;
+    public CanvasGroup group;
+    public TMP_Text label;
     private float shownAt = float.NegativeInfinity;
 
     public static void Show(string message)
@@ -19,23 +17,12 @@ public class Toast : MonoBehaviour
         if (string.IsNullOrEmpty(message)) return;
         if (instance == null)
         {
-            instance = new GameObject("Toast").AddComponent<Toast>();
+            instance = UIPrefabs.Spawn<Toast>("Toast");
+            if (instance == null) return;
             DontDestroyOnLoad(instance.gameObject);
-            instance.Build();
         }
         instance.label.text = message;
         instance.shownAt = Time.unscaledTime;
-    }
-
-    private void Build()
-    {
-        Canvas canvas = UIKit.Canvas("ToastCanvas", 990, transform);
-        RectTransform box = UIKit.Rect("Box", canvas.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(620f, 64f));
-        UIKit.Image(box, UIKit.PanelColor);
-        group = box.gameObject.AddComponent<CanvasGroup>();
-        group.blocksRaycasts = false;
-        group.alpha = 0f;
-        label = UIKit.Text(box, "", 28f, UIKit.TextColor, TextAlignmentOptions.Center);
     }
 
     private void Update()

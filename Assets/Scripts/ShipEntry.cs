@@ -14,6 +14,14 @@ public class ShipEntry
     public string shipName;
     public string hero; // HeroDefinition id, or empty for an ordinary ship.
     public int xp;      // Battle experience (Battle/Veterancy.cs): ranks make the ship a little better.
+    public ArmyEntry army;
+
+    public bool IsTransport => army != null && army.type != null;
+
+    public static ShipEntry Transport(Ship type, ArmyEntry army)
+    {
+        return type == null || army == null ? null : new ShipEntry { type = type, shipName = army.armyName, army = army };
+    }
 
     public static ShipEntry New(Ship type, Faction faction = null)
     {
@@ -30,7 +38,7 @@ public class ShipEntry
     // The class's numbers (a hero's flagship and a veteran crew count for a little more).
     public float combatPower => type == null ? 0f : type.combatPower * (IsHero && Hero != null ? Hero.powerMultiplier : 1f)
                                                     * Veterancy.PowerMultiplier(xp);
-    public int populationCost => type != null ? type.populationCost : 0;
+    public int populationCost => type != null && !IsTransport ? type.populationCost : 0;
     public int cost => type != null ? type.cost : 0;
     public float buildTime => type != null ? type.buildTime : 0f;
     public FleetRole fleetRole => type != null ? type.fleetRole : FleetRole.Line;
@@ -40,7 +48,7 @@ public class ShipEntry
     public GameObject icon => type != null ? type.icon : null;
 
     // "UNS Resolute (Battleship)" style label for menus.
-    public string Label => (string.IsNullOrEmpty(shipName) ? ShipInfo.Name(type) : $"{shipName}  ({ShipInfo.Name(type)})")
+    public string Label => IsTransport ? $"{army.armyName}  (Troop Transport, {Mathf.RoundToInt(army.strength * 100f)}%)" : (string.IsNullOrEmpty(shipName) ? ShipInfo.Name(type) : $"{shipName}  ({ShipInfo.Name(type)})")
                            + (Rank > Veterancy.Rank.Green ? $"  - {Veterancy.Title(Rank)}" : "");
 
     public override string ToString() => Label;

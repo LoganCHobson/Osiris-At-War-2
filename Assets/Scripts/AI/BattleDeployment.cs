@@ -142,8 +142,9 @@ public static class BattleDeployment
     // The lead ship to give a fleet: the strongest ship that is allowed to lead.
     public static ShipEntry ChooseLead(IEnumerable<ShipEntry> ships)
     {
-        return ships.Where(s => s != null && s.CanLead && s.fleetRole != FleetRole.Carrier).OrderByDescending(s => s.combatPower).FirstOrDefault()
-            ?? ships.Where(s => s != null && s.CanLead).OrderByDescending(s => s.combatPower).FirstOrDefault()
+        return ships.Where(s => s != null && !s.IsTransport && s.CanLead && s.fleetRole != FleetRole.Carrier).OrderByDescending(s => s.combatPower).FirstOrDefault()
+            ?? ships.Where(s => s != null && !s.IsTransport && s.CanLead).OrderByDescending(s => s.combatPower).FirstOrDefault()
+            ?? ships.FirstOrDefault(s => s != null && !s.IsTransport)
             ?? ships.FirstOrDefault(s => s != null);
     }
 
