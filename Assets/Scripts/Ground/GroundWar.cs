@@ -800,8 +800,11 @@ public static class GroundWar
         {
             if (fleet == null || !IsAI(fleet.faction) || fleet.faction.isNeutral || !fleet.CanTakeOrders) continue;
             if (fleet.currentPlanet.owner != fleet.faction || fleet.ships.Count(s => s != null && !s.IsTransport) == 0) continue;
+            if (FactionBrain.IsStrategist(fleet.faction)) continue;
             int carried = fleet.ships.Count(s => s != null && s.IsTransport);
-            if (carried < AITransportsPerFleet) Launch(fleet.currentPlanet, fleet.faction, AITransportsPerFleet - carried, fleet);
+            if (carried >= AITransportsPerFleet || LaunchableAt(fleet.currentPlanet, fleet.faction).Count == 0) continue;
+            FactionBrain.TeacherTransport(fleet);
+            Launch(fleet.currentPlanet, fleet.faction, AITransportsPerFleet - carried, fleet);
         }
 
         foreach (Planet planet in Planet.All.ToArray())
@@ -815,7 +818,11 @@ public static class GroundWar
             }
             HashSet<Faction> contenders = new HashSet<Faction>();
             Faction orbit = OrbitHolder(planet);
-            if (IsAI(orbit) && orbit != planet.owner && planet.owner != null) GroundCampaign.AIBombard(planet, orbit);
+            if (IsAI(orbit) && orbit != planet.owner && planet.owner != null)
+            {
+                if (FactionBrain.IsStrategist(orbit)) contenders.Add(orbit);
+                else GroundCampaign.AIBombard(planet, orbit);
+            }
             if (IsAI(orbit) && orbit != planet.owner && TransportsAt(planet, orbit) > 0) contenders.Add(orbit);
             foreach (Sector sector in planet.Sectors)
             {
@@ -943,7 +950,7 @@ public static class GroundWar
         foreach (Planet planet in planets)
         {
             Faction faction = planet.owner;
-            if (built.Contains(faction) || GroundCampaign.ConstructionBlocked(planet)) continue;
+            if (built.Contains(faction) || FactionBrain.IsStrategist(faction) || GroundCampaign.ConstructionBlocked(planet)) continue;
             if (planet.Sectors.Any(s => s.slots.Any(b => b.UnderConstruction))) continue;
             GroundBuildingKind wanted = AIWants(planet, faction);
             if (wanted == GroundBuildingKind.None) continue;
@@ -954,6 +961,8 @@ public static class GroundWar
                 .FirstOrDefault();
             if (region == null) continue;
             int slot = region.slots.FindIndex(b => b.Empty);
+            if (!GroundBuildings.CanBuild(planet, region, slot, wanted, faction, out _)) continue;
+            FactionBrain.TeacherGroundBuilding(faction, planet, wanted);
             if (GroundBuildings.Build(planet, region, slot, wanted, faction, out _)) built.Add(faction);
         }
     }
@@ -998,6 +1007,7 @@ public static class GroundWar
         foreach (KeyValuePair<Faction, int> want in wanted)
         {
             Faction faction = want.Key;
+            if (FactionBrain.IsStrategist(faction)) continue;
             armies.TryGetValue(faction, out int have);
             if (have >= Mathf.Clamp(want.Value, 2, 16)) continue;
 
@@ -1012,6 +1022,7 @@ public static class GroundWar
                 if (types.Count == 0) continue;
                 RegimentType type = types[UnityEngine.Random.Range(0, types.Count)];
                 if (GalacticState.Instance.GetCurrency(faction) < type.cost * 2) break;
+                FactionBrain.TeacherRegiment(faction, site, type);
                 Train(site, type, out _);
                 break;
             }

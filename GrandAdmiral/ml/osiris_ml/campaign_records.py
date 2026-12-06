@@ -1,6 +1,6 @@
 import math
 import re
-from typing import List, Literal, Optional
+from typing import List, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -46,7 +46,7 @@ class Tick(_Strict):
     x: List[float] = Field(min_length=gspec.N_FEATURES, max_length=gspec.N_FEATURES)
     f: List[Pick] = Field(default_factory=list, max_length=gspec.MAX_FLEETS_PER_TICK)
     b: List[Pick] = Field(default_factory=list, max_length=gspec.MAX_BUILD_PICKS)
-    g: Optional[Pick] = None
+    g: List[Pick] = Field(default_factory=list, max_length=gspec.MAX_GROUND_PICKS)
 
     @field_validator("x")
     @classmethod
@@ -63,7 +63,7 @@ class Tick(_Strict):
                 if len(pick.c) > gspec.MAX_CANDIDATES[name]:
                     raise ValueError(f"too many {name} candidates")
                 _rows(pick.c, gspec.WIDTHS[name])
-        if not self.f and not self.b and self.g is None:
+        if not self.f and not self.b and not self.g:
             raise ValueError("empty tick")
         return self
 

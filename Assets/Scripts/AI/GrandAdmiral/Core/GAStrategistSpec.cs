@@ -4,8 +4,8 @@ namespace Osiris.GrandAdmiral
 
     public static class GAStrategistSpec
     {
-        public const int GalacticSchema = 1;
-        public const int CampaignRecordSchema = 1;
+        public const int GalacticSchema = 2;
+        public const int CampaignRecordSchema = 2;
 
         public const int LogPowerRatio = 0, LogPlayerRatio = 1, PowerShare = 2, PlanetShare = 3, ValueShare = 4,
             LogIncomeRatio = 5, RecentLosses = 6, Raided = 7, RaiderIsPlayer = 8, BorderPressure = 9, TotalThreat = 10,
@@ -23,20 +23,26 @@ namespace Osiris.GrandAdmiral
         public const int FleetWidth = 24;
 
         public const int BKindSave = 0, BKindShip = 1, BKindShipyard = 2, BKindYardUpgrade = 3, BKindStation = 4,
-            BKindTaxOffice = 5, BKindGroundBuilding = 6, BKindRegiment = 7, BKindProbe = 8, BRoleFirst = 9,
-            BCostOverCredits = 15, BLogPowerPerCost = 16, BRoleShortfall = 17, BSiteThreat = 18, BSiteFrontline = 19,
-            BIncomeGain = 20, BSiteValue = 21;
-        public const int BuildWidth = 22;
+            BKindStationDemolish = 5, BKindTaxOffice = 6, BKindGroundBuilding = 7, BKindRegiment = 8, BKindTransport = 9,
+            BKindProbe = 10, BRoleFirst = 11, BBuildingFirst = 17, BRegimentFirst = 25, BRegimentCommander = 28,
+            BCostOverCredits = 29, BLogPowerPerCost = 30, BRoleShortfall = 31, BSiteThreat = 32, BSiteFrontline = 33,
+            BIncomeGain = 34, BSiteValue = 35, BSiteHasYard = 36, BSiteHasStation = 37, BSiteBuildings = 38,
+            BSiteGarrison = 39, BSiteContested = 40, BUnlocksTraining = 41, BTransportsShort = 42, BArmiesReady = 43,
+            BIntelAge = 44, BHops = 45;
+        public const int BuildWidth = 46;
+        public const int GroundBuildingKinds = 8;
 
-        public const int GMissionFirst = 0, GLogOdds = 7, GRegionValue = 8, GCaptives = 9, GOrbitHeld = 10,
-            GCommittedShare = 11, GLogPlanetValue = 12, GRegionIsCapital = 13;
-        public const int GroundWidth = 14;
+        public const int GMissionFirst = 0, GMissionBombard = 7, GLogOdds = 8, GRegionValue = 9, GCaptives = 10, GOrbitHeld = 11,
+            GCommittedShare = 12, GLogPlanetValue = 13, GRegionIsCapital = 14, GRegionBattery = 15, GBombardment = 16,
+            GRegionGarrison = 17;
+        public const int GroundWidth = 18;
 
         public const int MaxFleetsPerTick = 8;
-        public const int MaxFleetCandidates = 8;
-        public const int MaxBuildCandidates = 13;
-        public const int MaxGroundCandidates = 11;
-        public const int MaxBuildPicks = 3;
+        public const int MaxFleetCandidates = 10;
+        public const int MaxBuildCandidates = 32;
+        public const int MaxGroundCandidates = 12;
+        public const int MaxBuildPicks = 6;
+        public const int MaxGroundPicks = 4;
         public const int MaxTicks = 20;
 
         public static readonly int[] Widths = { FleetWidth, BuildWidth, GroundWidth };

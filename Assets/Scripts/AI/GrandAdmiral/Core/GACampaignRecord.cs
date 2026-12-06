@@ -15,9 +15,9 @@ namespace Osiris.GrandAdmiral
             public double[] Features;
             public readonly List<GAPick> Fleets = new List<GAPick>();
             public readonly List<GAPick> Builds = new List<GAPick>();
-            public GAPick Ground;
+            public readonly List<GAPick> Ground = new List<GAPick>();
 
-            public bool Empty => Fleets.Count == 0 && Builds.Count == 0 && Ground == null;
+            public bool Empty => Fleets.Count == 0 && Builds.Count == 0 && Ground.Count == 0;
         }
 
         public string CampaignId = Guid.NewGuid().ToString("D").ToLowerInvariant();
@@ -38,6 +38,7 @@ namespace Osiris.GrandAdmiral
             if (Full || tick == null || tick.Empty) return;
             while (tick.Fleets.Count > GAStrategistSpec.MaxFleetsPerTick) tick.Fleets.RemoveAt(tick.Fleets.Count - 1);
             while (tick.Builds.Count > GAStrategistSpec.MaxBuildPicks) tick.Builds.RemoveAt(tick.Builds.Count - 1);
+            while (tick.Ground.Count > GAStrategistSpec.MaxGroundPicks) tick.Ground.RemoveAt(tick.Ground.Count - 1);
             Ticks.Add(tick);
         }
 
@@ -86,7 +87,8 @@ namespace Osiris.GrandAdmiral
                 Picks(sb, tick.Fleets);
                 sb.Append(",\"b\":");
                 Picks(sb, tick.Builds);
-                if (tick.Ground != null) { sb.Append(",\"g\":"); Pick(sb, tick.Ground); }
+                sb.Append(",\"g\":");
+                Picks(sb, tick.Ground);
                 sb.Append('}');
             }
             sb.Append("]}");

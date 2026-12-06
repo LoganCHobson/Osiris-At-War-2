@@ -611,7 +611,7 @@ public class GalacticTests
                         GAPick pick = teacher ? GAStrategistPolicy.Teacher(Decisions[d], cands, rng.Next(n)) : policy.Choose(state, Decisions[d], cands);
                         if (d == 0) tick.Fleets.Add(pick);
                         else if (d == 1) tick.Builds.Add(pick);
-                        else tick.Ground = pick;
+                        else tick.Ground.Add(pick);
                     }
                 }
                 record.Add(tick);

@@ -478,7 +478,9 @@ public static class GroundCampaign
         {
             if (sector.owner == faction || sector.bombardment > 0.5f || IsBombarding(planet, sector)) continue;
             if (!sector.capital && !sector.slots.Any(b => b.Complete && b.kind == GroundBuildingKind.DefenseBattery)) continue;
-            if (CanBombard(planet, sector, faction, out _)) bombarding[Key(planet, sector)] = faction;
+            if (!CanBombard(planet, sector, faction, out _)) continue;
+            FactionBrain.TeacherBombard(planet, faction, sector);
+            bombarding[Key(planet, sector)] = faction;
         }
     }
 

@@ -31,7 +31,7 @@ def _build_candidates(rng, n):
     rows[0, 0] = 1.0
     for i in range(1, n):
         rows[i, 1] = 1.0
-        rows[i, 9 + rng.integers(0, 6)] = 1.0
+        rows[i, gspec.BUILD_FEATURES.index("role_line") + rng.integers(0, 6)] = 1.0
         rows[i, SHORT] = rng.normal(0.0, 0.3)
         rows[i, gspec.BUILD_FEATURES.index("cost_over_credits")] = rng.random()
     return np.round(rows, 4)
@@ -86,7 +86,7 @@ def teacher_records(n, seed=0):
             tick["b"].append({"c": rows.tolist(), "a": teacher_rule("build", rows), "p": 1.0})
             if rng.random() < 0.5:
                 rows = _ground_candidates(rng, rng.integers(2, 8))
-                tick["g"] = {"c": rows.tolist(), "a": teacher_rule("ground", rows), "p": 1.0}
+                tick["g"] = [{"c": rows.tolist(), "a": teacher_rule("ground", rows), "p": 1.0}]
             ticks.append(tick)
         out.append(_record(ticks, True))
     return out
