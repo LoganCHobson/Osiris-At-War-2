@@ -156,6 +156,18 @@ def arena_verdict(trial_games, trial_score, release_games, release_score, cfg: G
     return None
 
 
-def retention(conn, days):
-    cutoff = storage.now() - dt.timedelta(days=days)
-    conn.execute(delete(storage.campaigns).where(storage.campaigns.c.received_at < cutoff))
+REJECTED_GRACE = dt.timedelta(hours=1)
+
+
+def retention(conn, days, keep_per_pool=None):
+    c = storage.campaigns.c
+    now = storage.now()
+    conn.execute(delete(storage.campaigns).where(c.received_at < now - dt.timedelta(days=days)))
+    conn.execute(delete(storage.campaigns).where(and_(c.status == "rejected", c.received_at < now - REJECTED_GRACE)))
+    if not keep_per_pool:
+        return
+    for teacher in (True, False):
+        pool = and_(c.status == "accepted", c.teacher.is_(teacher))
+        oldest_kept = conn.execute(select(c.id).where(pool).order_by(c.id.desc()).offset(keep_per_pool - 1).limit(1)).scalar()
+        if oldest_kept is not None:
+            conn.execute(delete(storage.campaigns).where(and_(pool, c.id < oldest_kept)))

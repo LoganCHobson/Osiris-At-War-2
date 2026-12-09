@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from sqlalchemy import select, update
 
-from osiris_ml import bundle, pipeline, spec, storage, toyenv
+from osiris_ml import bundle, galactic_pipeline, pipeline, spec, storage, toyenv
 from osiris_ml.model import Model
 from tests.conftest import parse
 
@@ -415,3 +415,26 @@ def test_head_to_head_trains_only_on_the_release_own_games(db, signing_key, base
         pool, _, _ = pipeline.training_pool(conn, _h2h_cfg(), version=1)
         everything, _, _ = pipeline.training_pool(conn, _h2h_cfg())
     assert len(pool) == 300 and len(everything) == 301
+
+
+def _campaign(conn, name, status="accepted", teacher=False, when=None):
+    conn.execute(storage.campaigns.insert().values(
+        campaign_id=name, install_id="i", network="galactic", received_at=when or storage.now(), model_version=1,
+        opponent="admiral", teacher=teacher, status=status, payload="{}"))
+
+
+def test_campaign_retention_keeps_newest_accepted_per_pool(db):
+    old = storage.now() - dt.timedelta(days=10)
+    hour_ago = storage.now() - dt.timedelta(hours=2)
+    with db.begin() as conn:
+        _campaign(conn, "too-old", when=old)
+        _campaign(conn, "rejected", status="rejected", when=hour_ago)
+        _campaign(conn, "fresh-rejected", status="rejected")
+        _campaign(conn, "new-pending", status="new", when=hour_ago)
+        for i in range(4):
+            _campaign(conn, f"play-{i}")
+            _campaign(conn, f"teach-{i}", teacher=True)
+        galactic_pipeline.retention(conn, 3, keep_per_pool=2)
+    with db.connect() as conn:
+        left = sorted(n for (n,) in conn.execute(select(storage.campaigns.c.campaign_id)))
+    assert left == ["fresh-rejected", "new-pending", "play-2", "play-3", "teach-2", "teach-3"]

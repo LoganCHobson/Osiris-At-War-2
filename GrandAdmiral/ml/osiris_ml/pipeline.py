@@ -38,7 +38,7 @@ class RoundConfig:
     window_days: int = 30
     max_pool: int = 60000
     holdout_share: float = 0.2
-    retention_days: int = 90
+    retention_days: int = 3
     # Rebalance guard: battles from game versions below this are never trained on (or gated against).
     # Raise it to the new game version whenever a release changes ship stats or combat rules.
     min_client_version: str = ""
@@ -488,7 +488,7 @@ def _galactic_only(conn, current, models, summary, cfg: RoundConfig, private_key
 
 
 def _retention(conn, cfg: RoundConfig):
-    galactic_pipeline.retention(conn, cfg.retention_days)
+    galactic_pipeline.retention(conn, cfg.retention_days, cfg.galactic.max_pool * 2)
     cutoff = storage.now() - dt.timedelta(days=cfg.retention_days)
     conn.execute(delete(storage.battles).where(storage.battles.c.received_at < cutoff))
     conn.execute(delete(storage.arena).where(storage.arena.c.received_at < cutoff))
